@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablero de Salud · Esteban Toledo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Sora:wght@300;400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f8fc; --bg-soft:#eaf2fb; --surface:#ffffff; --surface-2:#f7fafe;
+  --ink:#0f2744; --ink-soft:#3a5575; --ink-mute:#6b829e; --ink-faint:#9bb0c8;
+  --line:#dde9f5; --line-soft:#edf3fa;
+  --blue:#1e6fe0; --blue-deep:#0b4fb0; --blue-bright:#3d8bff; --blue-pale:#e3eefc;
+  --cyan:#16b1c9; --teal:#0f9d8f; --sky:#5ab4f5;
+  --green:#1aa56b; --green-pale:#e0f5ec;
+  --amber:#d98a1f; --amber-pale:#fbf0db;
+  --red:#d6453d; --red-pale:#fbe6e4;
+  --violet:#6d5ce0;
+  --grad-hero:linear-gradient(135deg,#0b4fb0 0%,#1e6fe0 45%,#16b1c9 100%);
+  --grad-soft:linear-gradient(135deg,#e3eefc 0%,#eef7fb 100%);
+  --shadow-sm:0 1px 2px rgba(15,39,68,.06),0 2px 8px rgba(15,39,68,.05);
+  --shadow-md:0 4px 14px rgba(15,39,68,.08),0 2px 4px rgba(15,39,68,.05);
+  --shadow-lg:0 18px 50px rgba(11,79,176,.16);
+  --r:18px; --r-sm:12px; --r-lg:26px;
+  --serif:'Fraunces',Georgia,serif; --sans:'Sora',sans-serif; --mono:'Spline Sans Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+  background-image:radial-gradient(circle at 12% 8%,rgba(61,139,255,.06),transparent 38%),radial-gradient(circle at 92% 0%,rgba(22,177,201,.06),transparent 34%);
+  background-attachment:fixed;
+}
+::selection{background:var(--blue-pale);color:var(--blue-deep);}
+
+/* ---------- HERO ---------- */
+.hero{
+  position:relative;overflow:hidden;background:var(--grad-hero);color:#fff;
+  padding:30px clamp(20px,4vw,56px) 30px;border-radius:0 0 var(--r-lg) var(--r-lg);
+  box-shadow:var(--shadow-lg);
+}
+.hero::after{content:'';position:absolute;inset:0;opacity:.5;
+  background:radial-gradient(circle at 85% 120%,rgba(255,255,255,.18),transparent 45%);}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;position:relative;z-index:2;}
+.hero h1{font-family:var(--serif);font-weight:600;font-size:clamp(26px,4vw,40px);line-height:1.05;letter-spacing:-.5px;}
+.hero h1 .accent{font-style:italic;font-weight:500;color:#bfe0ff;}
+.hero .sub{font-size:14px;color:#cfe3fb;margin-top:8px;font-weight:300;max-width:560px;}
+.hero .meta{font-family:var(--mono);font-size:11.5px;color:#9fc7f5;margin-top:14px;letter-spacing:.3px;}
+.hero-badge{background:rgba(255,255,255,.14);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);
+  border-radius:100px;padding:7px 16px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;}
+.hero-badge .dot{width:8px;height:8px;border-radius:50%;background:#5effc0;box-shadow:0 0 0 4px rgba(94,255,192,.25);}
+/* KPI strip */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin-top:26px;position:relative;z-index:2;}
+.kpi{background:rgba(255,255,255,.12);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);
+  border-radius:var(--r-sm);padding:13px 15px;transition:.25s;}
+.kpi:hover{background:rgba(255,255,255,.2);transform:translateY(-2px);}
+.kpi .k-val{font-family:var(--serif);font-size:25px;font-weight:600;line-height:1;letter-spacing:-.5px;}
+.kpi .k-unit{font-size:12px;font-weight:400;color:#cfe3fb;margin-left:2px;}
+.kpi .k-lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:#bcd8f7;margin-top:6px;font-weight:500;}
+.kpi .k-trend{font-size:11px;font-family:var(--mono);margin-top:3px;color:#9effca;}
+
+/* ---------- NAV ---------- */
+.nav-wrap{position:sticky;top:0;z-index:60;background:rgba(244,248,252,.85);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);padding:0 clamp(12px,3vw,40px);}
+.nav{display:flex;gap:4px;max-width:1240px;margin:0 auto;overflow-x:auto;scrollbar-width:none;}
+.nav::-webkit-scrollbar{display:none;}
+.nav button{font-family:var(--sans);background:none;border:none;cursor:pointer;
+  padding:15px 16px;font-size:13.5px;font-weight:500;color:var(--ink-mute);white-space:nowrap;
+  border-bottom:2.5px solid transparent;transition:.2s;position:relative;}
+.nav button:hover{color:var(--blue);}
+.nav button.on{color:var(--blue-deep);border-bottom-color:var(--blue);font-weight:600;}
+
+/* ---------- LAYOUT ---------- */
+.wrap{max-width:1240px;margin:0 auto;padding:30px clamp(16px,3.5vw,40px) 80px;}
+.view{display:none;animation:rise .45s cubic-bezier(.2,.7,.3,1);}
+.view.on{display:block;}
+@keyframes rise{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+.view-head{margin-bottom:22px;}
+.view-head h2{font-family:var(--serif);font-size:27px;font-weight:600;letter-spacing:-.5px;color:var(--ink);}
+.view-head p{color:var(--ink-mute);font-size:14.5px;margin-top:3px;max-width:680px;}
+.eyebrow{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);margin-bottom:7px;}
+.section-title{font-family:var(--serif);font-size:18px;font-weight:600;color:var(--ink);margin:30px 0 14px;display:flex;align-items:center;gap:10px;}
+.section-title::before{content:'';width:4px;height:19px;border-radius:3px;background:var(--grad-hero);}
+
+/* cards / grid */
+.grid{display:grid;gap:16px;}
+.g2{grid-template-columns:1fr 1fr;}
+.g3{grid-template-columns:repeat(3,1fr);}
+.g4{grid-template-columns:repeat(4,1fr);}
+.span2{grid-column:span 2;}
+@media(max-width:880px){.g2,.g3,.g4{grid-template-columns:1fr;}.span2{grid-column:auto;}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;box-shadow:var(--shadow-sm);transition:.25s;}
+.card:hover{box-shadow:var(--shadow-md);}
+.card.feature{background:var(--grad-soft);border-color:var(--blue-pale);}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;gap:12px;}
+.card-h h3{font-size:14.5px;font-weight:600;color:var(--ink);}
+.card-h .tag{font-family:var(--mono);font-size:10.5px;color:var(--ink-faint);}
+.chart-h{position:relative;height:280px;}
+.chart-h.sm{height:220px;}
+.chart-h.lg{height:340px;}
+
+/* metric tiles */
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:17px 19px;box-shadow:var(--shadow-sm);position:relative;overflow:hidden;}
+.tile::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--blue);}
+.tile.ok::before{background:var(--green);}.tile.warn::before{background:var(--amber);}.tile.bad::before{background:var(--red);}
+.tile .t-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-mute);font-weight:600;}
+.tile .t-val{font-family:var(--serif);font-size:30px;font-weight:600;line-height:1.05;margin:5px 0 2px;letter-spacing:-.5px;}
+.tile .t-val small{font-size:14px;font-weight:400;color:var(--ink-mute);font-family:var(--sans);}
+.tile .t-sub{font-size:12px;color:var(--ink-mute);font-family:var(--mono);}
+.t-up{color:var(--green);} .t-down{color:var(--red);} .t-flat{color:var(--ink-mute);}
+
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:100px;font-size:11px;font-weight:600;letter-spacing:.2px;}
+.pill.ok{background:var(--green-pale);color:var(--green);}
+.pill.warn{background:var(--amber-pale);color:var(--amber);}
+.pill.bad{background:var(--red-pale);color:var(--red);}
+.pill.info{background:var(--blue-pale);color:var(--blue-deep);}
+
+/* tables */
+.tbl{width:100%;border-collapse:collapse;font-size:13px;}
+.tbl th{text-align:left;padding:9px 12px;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;
+  color:var(--ink-mute);font-weight:600;border-bottom:2px solid var(--line);}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line-soft);font-family:var(--mono);font-size:12.5px;color:var(--ink-soft);}
+.tbl td.lbl{font-family:var(--sans);color:var(--ink);font-weight:500;}
+.tbl tr:hover td{background:var(--surface-2);}
+.tbl tr:last-child td{border-bottom:none;}
+.cell-ok{color:var(--green);font-weight:600;} .cell-warn{color:var(--amber);font-weight:600;} .cell-bad{color:var(--red);font-weight:600;}
+
+/* note */
+.note{border-radius:var(--r-sm);padding:14px 17px;font-size:13.5px;line-height:1.6;margin:14px 0;border-left:4px solid var(--blue);background:var(--surface-2);color:var(--ink-soft);}
+.note b{color:var(--ink);font-weight:600;}
+.note.ok{border-left-color:var(--green);background:var(--green-pale);}
+.note.warn{border-left-color:var(--amber);background:var(--amber-pale);}
+.note.bad{border-left-color:var(--red);background:var(--red-pale);}
+
+/* timeline */
+.tl{position:relative;padding-left:30px;margin-top:10px;}
+.tl::before{content:'';position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--blue),var(--cyan));}
+.tl-item{position:relative;margin-bottom:20px;}
+.tl-item::before{content:'';position:absolute;left:-29px;top:3px;width:14px;height:14px;border-radius:50%;
+  background:#fff;border:3px solid var(--blue);box-shadow:0 0 0 4px var(--bg);}
+.tl-item.ok::before{border-color:var(--green);}
+.tl-item.bad::before{border-color:var(--red);}
+.tl-item.warn::before{border-color:var(--amber);}
+.tl-item.intervencion::before{border-color:var(--violet);}
+.tl-date{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--blue);letter-spacing:.4px;}
+.tl-title{font-weight:600;font-size:14px;margin:2px 0;color:var(--ink);}
+.tl-desc{font-size:13px;color:var(--ink-mute);}
+
+/* next steps cards */
+.step{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:var(--shadow-sm);display:flex;gap:16px;align-items:flex-start;transition:.2s;}
+.step:hover{box-shadow:var(--shadow-md);transform:translateX(3px);}
+.step-num{flex-shrink:0;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-family:var(--serif);font-weight:600;font-size:16px;color:#fff;background:var(--grad-hero);}
+.step.warn .step-num{background:linear-gradient(135deg,#d98a1f,#e8a93f);}
+.step.info .step-num{background:linear-gradient(135deg,#16b1c9,#5ab4f5);}
+.step-body h4{font-size:14.5px;font-weight:600;color:var(--ink);margin-bottom:3px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.step-body p{font-size:13px;color:var(--ink-mute);}
+
+/* upload / toolbar */
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+.btn{font-family:var(--sans);font-weight:600;font-size:13px;border-radius:11px;padding:9px 16px;cursor:pointer;border:1px solid transparent;transition:.2s;display:inline-flex;align-items:center;gap:8px;}
+.btn-primary{background:var(--grad-hero);color:#fff;box-shadow:0 4px 14px rgba(30,111,224,.28);}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 7px 20px rgba(30,111,224,.35);}
+.btn-ghost{background:var(--surface);color:var(--blue-deep);border-color:var(--line);box-shadow:var(--shadow-sm);}
+.btn-ghost:hover{border-color:var(--blue);background:var(--blue-pale);}
+.btn svg{width:15px;height:15px;}
+.dropzone{border:2px dashed var(--line);border-radius:var(--r);padding:34px 24px;text-align:center;background:var(--surface-2);transition:.25s;cursor:pointer;}
+.dropzone:hover,.dropzone.drag{border-color:var(--blue);background:var(--blue-pale);}
+.dropzone .dz-icon{width:46px;height:46px;margin:0 auto 12px;border-radius:14px;background:var(--grad-hero);display:grid;place-items:center;color:#fff;}
+.dropzone h4{font-size:15px;font-weight:600;color:var(--ink);}
+.dropzone p{font-size:12.5px;color:var(--ink-mute);margin-top:4px;}
+.log{margin-top:14px;font-family:var(--mono);font-size:12px;}
+.log-item{padding:8px 13px;border-radius:9px;margin-bottom:6px;display:flex;gap:9px;align-items:flex-start;}
+.log-item.ok{background:var(--green-pale);color:#0c6b45;}
+.log-item.info{background:var(--blue-pale);color:var(--blue-deep);}
+.log-item.warn{background:var(--amber-pale);color:#8a5a12;}
+
+.foot{text-align:center;font-size:11.5px;color:var(--ink-faint);font-family:var(--mono);margin-top:50px;padding-top:20px;border-top:1px solid var(--line);}
+
+/* badge for live data */
+.live-tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-family:var(--mono);color:var(--green);background:var(--green-pale);padding:3px 10px;border-radius:100px;font-weight:600;}
+@media print{.nav-wrap,.toolbar,.dropzone{display:none;}.view{display:block!important;}}
+</style>
+</head>
+<body>
+
+<header class="hero" id="hero">
+  <div class="hero-top">
+    <div>
+      <h1>Tablero de salud<br><span class="accent">Esteban Toledo</span></h1>
+      <p class="sub">De síndrome metabólico (2023) a la mejor forma física documentada de la vida adulta. Un expediente vivo, construido sobre catorce años de datos, ahora con laboratorio integrado de agosto de 2026.</p>
+      <p class="meta" id="heroMeta">43 años · 178 cm · Buenos Aires · consolidado v6 · 11-ago-2026</p>
+    </div>
+    <div class="hero-badge"><span class="dot"></span><span id="liveBadge">Datos integrados</span></div>
+  </div>
+  <div class="kpi-strip" id="kpiStrip"></div>
+</header>
+
+<div class="nav-wrap"><nav class="nav" id="nav"></nav></div>
+
+<main class="wrap" id="main"></main>
+
+<div class="foot" id="foot">Tablero generado a partir de estudios propios · Carácter informativo, no sustituye la evaluación médica · <span id="footStamp"></span></div>
+
+<script>
+const EMBEDDED_DATA = {"schema_version":"tenkai-health-1","paciente":{"nombre":"Esteban Eduardo Toledo","alias":"Quito","edad":43,"talla_cm":178,"sexo":"M","ubicacion":"Buenos Aires"},"kpis":{"peso_kg":73.4,"grasa_pct":17.3,"mme_kg":34.5,"hba1c":5.3,"homa":1.2,"vo2max":38,"ldl":65,"tg":98,"sindrome_metabolico":"Resuelto","higado":"Normal","glucemia":88,"ct":180},"series":{"glucometabolica":[{"fecha":"2021-11","glucemia":104,"hba1c":null,"homa":null,"insulina":null,"contexto":"Primera glucemia elevada"},{"fecha":"2022-02","glucemia":112,"hba1c":5.8,"homa":2.2,"insulina":7.9,"contexto":"Resistencia a insulina establecida"},{"fecha":"2023-07","glucemia":133,"hba1c":null,"homa":null,"insulina":null,"contexto":"Pico máximo glucemia"},{"fecha":"2023-08","glucemia":120,"hba1c":6.2,"homa":2.49,"insulina":8.4,"contexto":"Peor momento glucometabólico (prediabetes + RI)"},{"fecha":"2024-03","glucemia":113,"hba1c":null,"homa":null,"insulina":null,"contexto":"Curva 75g: 113->98 a 120min (normal)"},{"fecha":"2024-05","glucemia":109,"hba1c":null,"homa":null,"insulina":null},{"fecha":"2025-01","glucemia":107,"hba1c":5.9,"homa":1.3,"insulina":5,"peptido_c":1.7,"fructosamina":235,"contexto":"Inicio Metformina mar-2025"},{"fecha":"2025-11","glucemia":null,"hba1c":5.6,"homa":null,"insulina":4,"contexto":"Ozempic desde nov"},{"fecha":"2026-02","glucemia":93,"hba1c":5.3,"homa":0.5,"insulina":2.4,"peptido_c":1.24,"fructosamina":248,"contexto":"Normalización completa"},{"fecha":"2026-05","glucemia":94,"hba1c":5.5,"homa":1.2,"insulina":5.3,"contexto":"Lab 13/05. HOMA sube levemente a 1.2 (dudoso bajo) pero sigue lejos de RI."},{"fecha":"2026-08-11","glucemia":88,"hba1c":5.3,"homa":null,"insulina":null,"contexto":"Lab 11/08/2026. Glucemia 88 y HbA1c 5.3: control glucémico óptimo sostenido."}],"lipidica":[{"fecha":"2012-03","tg":1189,"ct":null,"hdl":null,"ldl":164,"nota":"Pico máximo histórico TG"},{"fecha":"2012-05","tg":289,"ct":null,"hdl":44,"ldl":134},{"fecha":"2014-05","tg":715,"ct":null,"hdl":32,"ldl":null,"nota":"Rebote severo"},{"fecha":"2015-01","tg":220,"ct":201,"hdl":32,"ldl":125,"col_hdl":6.28},{"fecha":"2015-05","tg":225,"ct":201,"hdl":29,"ldl":127,"col_hdl":6.93,"nota":"HDL mínimo histórico"},{"fecha":"2015-12","tg":326,"ct":null,"hdl":33,"ldl":120},{"fecha":"2016-12","tg":235,"ct":165,"hdl":31,"ldl":null,"col_hdl":5.32},{"fecha":"2017-12","tg":251,"ct":210,"hdl":35,"ldl":125,"col_hdl":6},{"fecha":"2018-03","tg":268,"ct":207,"hdl":34,"ldl":133,"col_hdl":6.09},{"fecha":"2019-01","tg":363,"ct":197,"hdl":31,"ldl":126,"col_hdl":6.35},{"fecha":"2019-08","tg":190,"ct":178,"hdl":35,"ldl":105,"col_hdl":5.09},{"fecha":"2020-04","tg":158,"ct":210,"hdl":42,"ldl":136,"col_hdl":4.5},{"fecha":"2020-08","tg":144,"ct":166,"hdl":50,"ldl":87,"col_hdl":3.2,"nota":"Mejor perfil 2020"},{"fecha":"2021-11","tg":415,"ct":180,"hdl":40,"ldl":100,"col_hdl":4.5,"nota":"Rebote post-pandemia"},{"fecha":"2022-02","tg":337,"ct":204,"hdl":43,"ldl":103,"col_hdl":4.74},{"fecha":"2023-07","tg":270,"ct":169,"hdl":39,"ldl":76,"col_hdl":4.33,"nota":"Procetoken 100mg"},{"fecha":"2023-08","tg":131,"ct":106,"hdl":null,"ldl":null,"nota":"1a vez TG en rango normal"},{"fecha":"2024-03","tg":157,"ct":151,"hdl":44,"ldl":75,"col_hdl":3.43},{"fecha":"2024-05","tg":261,"ct":164,"hdl":45,"ldl":66,"col_hdl":3.64,"nota":"Rebote"},{"fecha":"2025-01","tg":196,"ct":164,"hdl":41,"ldl":84,"col_hdl":4,"nota":"Inicio Metformina"},{"fecha":"2025-06","tg":223,"ct":null,"hdl":null,"ldl":null,"nota":"Fenofibrato sube a 150mg"},{"fecha":"2025-11","tg":158,"ct":118,"hdl":40,"ldl":51,"col_hdl":2.95,"nota":"Ozempic desde nov"},{"fecha":"2026-02","tg":89,"ct":127,"hdl":54,"ldl":56,"col_hdl":2.35,"nota":"Mejor perfil histórico"},{"fecha":"2026-05","tg":98,"ct":128,"hdl":45,"ldl":65,"col_hdl":2.84,"nota":"Lab 13/05. LP(a) 17 (bajo). Perfil óptimo sostenido."},{"fecha":"2026-06","tg":null,"ct":172,"hdl":null,"ldl":null,"nota":"CT aislado sin fraccionar"},{"fecha":"2026-08-11","ct":180,"hdl":null,"ldl":null,"tg":null,"col_hdl":null,"nota":"Lab 11/08/2026: colesterol total aislado 180, sin fraccionamiento HDL/LDL/TG."}],"hepatica":[{"fecha":"2022-02","tgo":28,"tgp":28,"bili_total":0.9,"proteinas":7.5,"ecografia":null},{"fecha":"2023-07","tgo":26,"tgp":29,"bili_total":0.91,"proteinas":7.61,"ecografia":"Esteatosis moderada-severa. Hígado 187mm"},{"fecha":"2023-08","tgo":28,"tgp":33,"bili_total":0.62,"proteinas":6.98,"ecografia":null},{"fecha":"2024-03","tgo":20,"tgp":20,"bili_total":1.07,"proteinas":7.6,"ecografia":null},{"fecha":"2024-05","tgo":23,"tgp":26,"bili_total":0.9,"proteinas":7.13,"ecografia":null},{"fecha":"2025-01","tgo":24,"tgp":24,"bili_total":0.98,"proteinas":6.82,"ecografia":"Esteatosis LEVE. Hígado tamaño normal"},{"fecha":"2025-11","tgo":67,"tgp":25,"bili_total":0.7,"proteinas":6.71,"ecografia":null,"nota":"TGO 67 coincide con 8 sesiones boxeo -> probable origen muscular, no hepático (TGP normal)"},{"fecha":"2026-02","tgo":null,"tgp":null,"bili_total":0.7,"proteinas":null,"ecografia":null},{"fecha":"2026-05","tgo":null,"tgp":null,"bili_total":null,"proteinas":null,"ecografia":"Sin esteatosis. Ecoestructura homogénea, tamaño normal (07-may-2026)"},{"fecha":"2026-05-13","tgo":20,"tgp":19,"bili_total":0.55,"proteinas":7.21,"fosfatasa_alcalina":38,"ecografia":null,"nota":"Lab 13/05. Hepatograma normal, 6 días después de la ecografía hepática normal del 07/05."},{"fecha":"2026-06","tgo":22,"tgp":22,"bili_total":0.63,"proteinas":6.98,"fosfatasa_alcalina":37,"ecografia":null},{"fecha":"2026-08-11","tgo":19,"tgp":15,"bili_total":0.81,"proteinas":6.95,"fosfatasa_alcalina":33,"ecografia":null,"nota":"Hepatograma 11/08/2026 normal: AST 19, ALT 15, FA 33."}],"renal":[{"fecha":"2022-02","creatinina":1.22,"urico":5.5,"tsh":2.39,"vit_d":45.5,"b12":274,"folato":null},{"fecha":"2023-07","creatinina":1.24,"urico":5.2,"tsh":1.92},{"fecha":"2023-08","creatinina":1.2},{"fecha":"2024-03","creatinina":1.19,"urico":5.3,"tsh":1.44},{"fecha":"2024-05","creatinina":0.98},{"fecha":"2025-01","creatinina":1.16,"urico":6,"vit_d":38,"b12":334,"folato":19.2},{"fecha":"2025-11","creatinina":1.13,"urico":5.8},{"fecha":"2026-05","creatinina":1.27,"vit_d":null,"b12":233,"folato":11.8,"calcio":10,"fosforo":3.9,"magnesio":2.2,"ferritina":359.8,"urea":35},{"fecha":"2026-06","creatinina":1.11,"fg_ckdepi":84.5,"urea":29},{"fecha":"2026-08-11","creatinina":1.21,"fg_ckdepi":76.2,"urea":25,"tsh":2.49,"vit_d":29,"b12":264}],"femmto":[{"fecha":"2025-03-18","peso_kg":84,"mme_kg":31.6,"mgc_porcentaje":25.9},{"fecha":"2025-03-25","peso_kg":83.2,"mme_kg":31.4,"mgc_porcentaje":25.5},{"fecha":"2025-04-03","peso_kg":83.5,"mme_kg":31.5,"mgc_porcentaje":25.7},{"fecha":"2025-04-08","peso_kg":83.8,"mme_kg":31.6,"mgc_porcentaje":25.8},{"fecha":"2025-04-24","peso_kg":83.8,"mme_kg":null,"nota":"medición incompleta","mgc_porcentaje":null},{"fecha":"2025-05-27","peso_kg":82.5,"mme_kg":31.3,"mgc_porcentaje":25.2},{"fecha":"2025-09-17","peso_kg":81.7,"mme_kg":31.1,"mgc_porcentaje":24.8},{"fecha":"2025-11-21","peso_kg":80,"mme_kg":30.8,"mgc_porcentaje":24},{"fecha":"2025-11-25","peso_kg":80,"mme_kg":30.8,"mgc_porcentaje":24.1},{"fecha":"2025-12-02","peso_kg":78.6,"mme_kg":30.6,"mgc_porcentaje":23.4},{"fecha":"2025-12-12","peso_kg":76.7,"mme_kg":30.2,"mgc_porcentaje":22.5},{"fecha":"2025-12-19","peso_kg":75.9,"mme_kg":30.1,"mgc_porcentaje":22},{"fecha":"2026-01-16","peso_kg":73.4,"mme_kg":29.6,"mgc_porcentaje":20.7},{"fecha":"2026-01-23","peso_kg":73.2,"mme_kg":29.6,"mgc_porcentaje":20.6},{"fecha":"2026-01-30","peso_kg":71.8,"mme_kg":29.3,"mgc_porcentaje":19.8},{"fecha":"2026-02-06","peso_kg":72.4,"mme_kg":29.5,"mgc_porcentaje":20.1},{"fecha":"2026-02-13","peso_kg":72.1,"mme_kg":29.4,"mgc_porcentaje":20},{"fecha":"2026-02-20","peso_kg":71.6,"mme_kg":29.3,"mgc_porcentaje":19.7},{"fecha":"2026-05-01","peso_kg":72.7,"mme_kg":null,"nota":"medición incompleta","mgc_porcentaje":null},{"fecha":"2026-05-15","peso_kg":72.5,"mme_kg":33.3,"mgc_porcentaje":18.9},{"fecha":"2026-06-05","peso_kg":73.4,"mme_kg":34.5,"mgc_porcentaje":17.3}]},"deporte":{"resumen":{"total_workouts_periodo":48,"horas_periodo":46.5,"kcal_periodo":16463,"total_historico_sesiones":382,"total_historico_horas":325,"ciclismo_rutas":97,"ciclismo_km":698,"ciclismo_paises":5},"por_tipo":[{"tipo":"Fuerza","sesiones":27,"horas":27.4,"kcal":11074,"fc":123},{"tipo":"Ciclismo","sesiones":14,"horas":12.6,"kcal":2465,"fc":107},{"tipo":"Saltar cuerda","sesiones":3,"horas":2.5,"kcal":1418,"fc":126},{"tipo":"Fuerza funcional","sesiones":1,"horas":1.1,"kcal":409,"fc":122},{"tipo":"Pasos","sesiones":1,"horas":1,"kcal":423,"fc":123},{"tipo":"Yoga","sesiones":1,"horas":1,"kcal":242,"fc":85},{"tipo":"Kickboxing","sesiones":1,"horas":0.9,"kcal":431,"fc":117}],"mensual":[{"mes":"2025-01","total":29,"fuerza":0,"bici":4,"yoga":0,"otros":25},{"mes":"2025-02","total":42,"fuerza":0,"bici":19,"yoga":7,"otros":16},{"mes":"2025-03","total":38,"fuerza":0,"bici":9,"yoga":14,"otros":15},{"mes":"2025-04","total":34,"fuerza":0,"bici":7,"yoga":12,"otros":15},{"mes":"2025-05","total":26,"fuerza":0,"bici":7,"yoga":6,"otros":13},{"mes":"2025-06","total":30,"fuerza":3,"bici":16,"yoga":3,"otros":8},{"mes":"2025-07","total":22,"fuerza":0,"bici":4,"yoga":6,"otros":12},{"mes":"2025-08","total":25,"fuerza":2,"bici":10,"yoga":5,"otros":8},{"mes":"2025-09","total":28,"fuerza":0,"bici":7,"yoga":9,"otros":12},{"mes":"2025-10","total":26,"fuerza":0,"bici":5,"yoga":6,"otros":15},{"mes":"2025-11","total":23,"fuerza":3,"bici":2,"yoga":1,"otros":17},{"mes":"2025-12","total":17,"fuerza":6,"bici":2,"yoga":0,"otros":9},{"mes":"2026-01","total":21,"fuerza":7,"bici":6,"yoga":0,"otros":8},{"mes":"2026-02","total":14,"fuerza":10,"bici":2,"yoga":0,"otros":2},{"mes":"2026-03","total":19,"fuerza":9,"bici":8,"yoga":0,"otros":2},{"mes":"2026-04","total":16,"fuerza":10,"bici":4,"yoga":1,"otros":1},{"mes":"2026-05","total":12,"fuerza":8,"bici":2,"yoga":0,"otros":2},{"mes":"2026-06","total":1,"fuerza":1,"bici":0,"yoga":0,"otros":0}],"cardio_mensual":{"labels":["ene-25","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic","ene-26","feb","mar","abr","may","jun"],"vo2max":[45.5,46,44.6,38.5,40.5,38.8,39.4,36,36.9,38.5,38.9,40.7,41.4,44,41.3,39.2,39,38],"hrv":[33.5,34.8,36.4,36.2,34.4,31.3,34.2,33.9,32.5,33.4,32.5,33.4,29,31.3,30,29.2,30.8,30.4],"fc_reposo":[65.4,60.7,60.4,61.6,63.8,66.4,62.4,62.4,62.1,62.5,63.5,66.3,66.8,66.5,66.3,63.3,67.5,66.5],"pasos":[14523,8811,10273,8217,9298,12028,10116,8289,10106,11561,10626,11225,11643,8747,7481,7304,7776,7269]},"sueno":{"promedio_h":6.9,"noches":57,"profundo_h":0.78,"rem_h":1.75},"fibrilacion_auricular":{"burden_pct":2,"mediciones":13,"rango":"mar-may 2026"}},"isak":{"fecha":"2026-05-01","dias":94,"tejido_adiposo":{"actual":15.91,"previo":17.1},"tejido_muscular":{"actual":33.74,"previo":32.69},"grasa_pct":{"actual":21.82,"previo":23.3},"musculo_pct":{"actual":46.28,"previo":44.54},"brazo_corregido":{"actual":28.62,"previo":27.39,"z":2.78},"sumatorio_pliegues":{"actual":49,"previo":55.5}},"labs_recientes":{"fechas":["2026-02","2026-05","2026-06","2026-08-11"],"marcadores":{"datos_informe":{"laboratorio":"CentraLab - CENTRO MEDICUS - LABORATORIO","centro_medico":"MEDICUS Centro Médico Belgrano","medico_solicitante":"VANESA G RUIZ","numero_informe":"3100354850","numero_medicus":"CMB01114","fecha_extraccion":"2026-08-11","hora_extraccion":"08:20","directora_tecnica":"Dra. Sandra Zabala (Bioquímica M.N. 8742)","jefa_laboratorio":"Dra. Debora Ibalo (Bioquímica M.N. 11319)"},"hemograma":{"eritrocitos":{"valor":5.17,"unidad":"mill/mm3","ref":"4.50 - 5.90","estado":"normal"},"hematocrito":{"valor":47,"unidad":"%","ref":"37.0 - 53.0","estado":"normal"},"hemoglobina":{"valor":14.9,"unidad":"g/dl","ref":"13.0 - 17.5","estado":"normal"},"vcm":{"valor":91,"unidad":"fl","ref":"80.0 - 100.0","estado":"normal"},"hcm":{"valor":28.9,"unidad":"pg","ref":"25.0 - 35.0","estado":"normal"},"chcm":{"valor":31.7,"unidad":"g/dl","ref":"31.0 - 37.0","estado":"normal"},"rdw":{"valor":13.1,"unidad":"%","ref":"0.0 - 14.0","estado":"normal"},"plaquetas":{"valor":253,"unidad":"mil/mm3","ref":"150 - 440","estado":"normal"},"mpv":{"valor":10.7,"unidad":"fl","ref":"8.5 - 12.5","estado":"normal"},"leucocitos":{"valor":4.5,"unidad":"mil/mm3","ref":"3.8 - 10.6","estado":"normal"},"formula_leucocitaria":{"neutrofilos_segmentados_pct":{"valor":42,"unidad":"%","ref":"44.0 - 70.0","estado":"limite_bajo"},"eosinofilos_pct":{"valor":6.2,"unidad":"%","ref":"0.0 - 7.0","estado":"normal"},"basofilos_pct":{"valor":0.3,"unidad":"%","ref":"0.0 - 1.0","estado":"normal"},"linfocitos_pct":{"valor":42,"unidad":"%","ref":"20.0 - 44.0","estado":"normal"},"monocitos_pct":{"valor":9.5,"unidad":"%","ref":"5.0 - 11.0","estado":"normal"},"neutrofilos_absolutos":{"valor":1.89,"unidad":"mil/mm3","ref":"","estado":"normal"},"linfocitos_absolutos":{"valor":1.89,"unidad":"mil/mm3","ref":"","estado":"normal"}}},"quimica":{"glucosa":{"valor":88,"unidad":"mg/dl","ref":"74 - 100","estado":"normal","metodo":"Enzimático- UV (Hexoquinasa)","nota":"El valor de referencia aplica en condiciones de ayuno de 8 hs."},"hba1c_pct":{"valor":5.3,"unidad":"%","ref":"4.8 - 5.9","estado":"normal","metodo":"Inmunoturbidimetría"},"hba1c_ifcc":{"valor":34,"unidad":"mmol/mol","ref":"30 - 41","estado":"normal"},"urea":{"valor":25,"unidad":"mg/dl","ref":"17 - 49","estado":"normal","metodo":"Enzimático-UV"},"creatinina":{"valor":1.21,"unidad":"mg/dl","ref":"0.70 - 1.30","estado":"normal","metodo":"Cinético"},"fg_ckdepi":{"valor":76.2,"unidad":"ml/min/1.73 m2","ref":"90.0 - 130.0","estado":"limite_bajo","metodo":"Fórmula CKD-EPI 2021","nota":"Este resultado debe interpretarse junto al contexto clínico del paciente. Es válido en pacientes con niveles de creatinina estables."},"colesterol_total":{"valor":180,"unidad":"mg/dl","ref":"0 - 200","estado":"normal","metodo":"Enzimático - Colorimétrico"},"amilasa":{"valor":66,"unidad":"UI/l","ref":"28 - 100","estado":"normal","metodo":"Enzimático - Colorimétrico IFCC"},"lipasa":{"valor":41,"unidad":"UI/l","ref":"13 - 60","estado":"normal","metodo":"Colorimétrico-Enzimático"}},"hepatograma":{"bilirrubina_directa":{"valor":0.28,"unidad":"mg/dl","ref":"0.00 - 0.30","estado":"normal","metodo":"Colorimétrico Jendrassik-Grof."},"bilirrubina_total":{"valor":0.81,"unidad":"mg/dl","ref":"0.30 - 1.20","estado":"normal","metodo":"Colorimétrico Jendrassik-Grof."},"got_ast":{"valor":19,"unidad":"UI/l","ref":"0 - 50","estado":"normal","metodo":"Cinético UV IFCC"},"gpt_alt":{"valor":15,"unidad":"UI/l","ref":"Hasta 50","estado":"normal","metodo":"Cinético UV IFCC"},"fosfatasa_alcalina":{"valor":33,"unidad":"UI/l","ref":"30 - 120","estado":"normal","metodo":"Colorimétrico cinético IFCC"},"proteinas_totales":{"valor":6.95,"unidad":"g/dl","ref":"6.40 - 8.30","estado":"normal","metodo":"Colorimétrico (Biuret)"},"albumina":{"valor":4.8,"unidad":"g/dl","ref":"3.5 - 5.2","estado":"normal","metodo":"Colorimétrico"}},"perfil_lipidico":{"colesterol_total":{"valor":180,"unidad":"mg/dl","ref":"0 - 200","estado":"normal","metodo":"Enzimático - Colorimétrico"}},"tiroideo":{"t3":{"valor":0.92,"unidad":"ng/ml","ref":"0.60 - 1.81","estado":"normal","metodo":"Quimioluminiscencia"},"t4":{"valor":6.1,"unidad":"ug/dl","ref":"4.5 - 11.9","estado":"normal","metodo":"Quimioluminiscencia"},"t4l":{"valor":1.21,"unidad":"ng/dl","ref":"0.89 - 1.76","estado":"normal","metodo":"Quimioluminiscencia"},"tsh":{"valor":2.49,"unidad":"uUI/ml","ref":"0.40 - 4.00","estado":"normal","metodo":"Quimioluminiscencia"},"anti_tpo":{"valor":"< 6.6","unidad":"U/ml","ref":"0.0 - 13.8","estado":"normal","metodo":"Quimioluminiscencia"},"calcitonina":{"valor":3.2,"unidad":"pg/ml","ref":"0.00 - 12.69","estado":"normal","metodo":"Quimioluminiscencia"}},"vitaminas":{"vitamina_d":{"valor":29,"unidad":"ng/ml","ref":"Deseable: Mayor de 30, Insuficiente: 10-30, Deficiente: Menor de 10, Toxicidad: Mayor de 100","estado":"insuficiente","metodo":"Quimioluminiscencia"},"vitamina_b12":{"valor":264,"unidad":"pg/ml","ref":"Normal: 180-914, Indeterminado: 145-180, Deficiente: Menor de 145","estado":"normal_bajo","metodo":"Quimioluminiscencia"}}}},"next_steps":[{"prioridad":"alta","item":"Fibrilación auricular (NUEVO): Apple Watch reporta carga de FA ~2% constante en 13 mediciones (mar-may 2026). Es tamizaje, no diagnóstico, pero el registro persistente justifica evaluación cardiológica con Holter/ECG, sobre todo por el antecedente de hipertrofia septal (13mm) e HTA diastólica."},{"prioridad":"alta","item":"Tensión arterial: sin dato posterior a may-2024 (HTA diastólica documentada). Medir en próxima consulta."},{"prioridad":"media","item":"Ecocardiograma de control: último de 2023 con septo 13mm. Verificar regresión de hipertrofia con la nueva composición corporal."},{"prioridad":"media","item":"FSH 8.3 elevada aislada: confirmar con repetición; si interés reproductivo, inhibina B + espermograma."},{"prioridad":"baja","item":"Eosinófilos 7.8% (estable desde feb-2026): sin acción si asintomático; descartar atopia estacional."},{"prioridad":"baja","item":"Androstenodiona 1.2 baja aislada: sin acción aislada, reevaluar con próximo panel."},{"prioridad":"media","item":"Ferritina en ascenso: 283 (jun) tras 359.8 (may-13), con tope de referencia 320. En atleta sin inflamación suele ser depósitos altos, pero conviene vigilar tendencia y, si sigue subiendo, medir saturación de transferrina para descartar sobrecarga de hierro."},{"prioridad":"media","item":"Vitamina D: 29 ng/ml el 11/08/2026, apenas insuficiente frente a objetivo >30. Reponer o ajustar exposición/ingesta y repetir en próximo control."},{"prioridad":"media","item":"Vitamina B12: 264 pg/ml el 11/08/2026, mejor que mayo (233) pero aún en tercio bajo, relevante por uso de Metformina."},{"prioridad":"media","item":"Vitamina D: 29 ng/ml el 11/08/2026, apenas insuficiente frente a objetivo >30. Reponer o ajustar exposición/ingesta y repetir en próximo control."},{"prioridad":"media","item":"Vitamina B12: 264 pg/ml el 11/08/2026, mejor que mayo (233) pero aún en tercio bajo, relevante por uso de Metformina."},{"prioridad":"alta","item":"Lipidograma completo: el 11/08/2026 solo vino colesterol total 180. Falta fraccionamiento HDL/LDL/TG para confirmar que el perfil óptimo de febrero-mayo se sostiene."},{"prioridad":"media","item":"Vitamina D: 29 ng/ml el 11/08/2026, apenas insuficiente frente a objetivo >30. Reponer o ajustar exposición/ingesta y repetir en próximo control."},{"prioridad":"media","item":"Vitamina B12: 264 pg/ml el 11/08/2026, mejor que mayo (233) pero aún en tercio bajo, relevante por uso de Metformina."}],"timeline":[{"fecha":"2012-03","tipo":"critico","hito":"Triglicéridos 1189 mg/dl. LDL 164. Pico máximo histórico."},{"fecha":"2012-05","tipo":"mejora","hito":"Primera mejora: TG 289. HDL 44, LDL 134."},{"fecha":"2014-05","tipo":"critico","hito":"Rebote severo TG 715."},{"fecha":"2015-2018","tipo":"alerta","hito":"Oscilación crónica de lípidos (220-326). HDL persistentemente bajo (29-35)."},{"fecha":"2019-01","tipo":"critico","hito":"TG 363. Bilirrubina 2.78 (elevada)."},{"fecha":"2020-08","tipo":"mejora","hito":"Mejor perfil de esa era: TG 144, HDL 50, LDL 87."},{"fecha":"2021-11","tipo":"critico","hito":"Gran rebote TG 415. Primera glucemia elevada 104."},{"fecha":"2022-02","tipo":"critico","hito":"HbA1c 5.8%, HOMA 2.2, glucemia 112. RI establecida. Ferritina 692. PCR-us 1.73."},{"fecha":"2023-07","tipo":"critico","hito":"Glucemia 133 (pico). Eco: septo IV 13mm. Esteatosis hepática moderada-severa, hígado 187mm."},{"fecha":"2023-08","tipo":"critico","hito":"HbA1c 6.2% (prediabetes), HOMA 2.49 (máximo). Peor momento glucometabólico."},{"fecha":"2023-08","tipo":"mejora","hito":"TG 131: PRIMERA VEZ en rango normal en todo el historial."},{"fecha":"2024-03","tipo":"mejora","hito":"TG 157, LDL 75. Curva 75g normal. Lp(a) 35 OK."},{"fecha":"2024-04","tipo":"mejora","hito":"Ecodoppler vasos: sin placas ateromatosas. Flujo conservado bilateral."},{"fecha":"2024-05","tipo":"alerta","hito":"TA 127/89 (HTA diastólica). ECG normal. Ergometría negativa para isquemia. IMC 26."},{"fecha":"2025-01","tipo":"mejora","hito":"VO2max pico 46.0. 14.500 pasos/día. Lab: HOMA 1.3. Ecografía: esteatosis LEVE."},{"fecha":"2025-03","tipo":"intervencion","hito":"Inicio Metformina. Inicio Femmto: 84kg, 25.9% grasa, MME 31.6."},{"fecha":"2025-06","tipo":"info","hito":"Anti-GAD/Anti-Insulina negativos -> descarta LADA. Fenofibrato a 150mg. Río: 11 rutas, 82km."},{"fecha":"2025-07","tipo":"info","hito":"ISAK #1: 81.5kg, grasa 19.5kg, músculo 35.65kg, cintura 87cm."},{"fecha":"2025-08","tipo":"alerta","hito":"VO2max mínimo 35.7. Volumen ejercicio mínimo 46 min/día."},{"fecha":"2025-09-10","tipo":"info","hito":"Boxeo aparece (12 sesiones en 2 meses). VO2max en recuperación."},{"fecha":"2025-11","tipo":"intervencion","hito":"Inicio Ozempic 0.25mg. HbA1c 5.6%. Ruta bici 27km record. Fuerza 3 sesiones."},{"fecha":"2026-01","tipo":"mejora","hito":"ISAK #2: 73.4kg, grasa 17.1kg, cintura 80.6cm (-6.4). Recuperación cardíaca 54.6 bpm/min."},{"fecha":"2026-02","tipo":"mejora","hito":"MEJOR PERFIL INTEGRAL: TG 89, col 127, HDL 54, LDL 56, glucemia 93, HbA1c 5.3%, HOMA 0.5. Fuerza 10 sesiones."},{"fecha":"2026-03","tipo":"info","hito":"VO2max 42.8. HRV 32.5. Bici 22.8km. Peso 71.6kg, IMC 22.6."},{"fecha":"2026-05-01","tipo":"mejora","hito":"ISAK #3: -1.19kg grasa, +1.05kg músculo en 94 días. Brazo corregido Z +2.78."},{"fecha":"2026-05-07","tipo":"mejora","hito":"Ecografía hepática: SIN esteatosis. Primera del registro completamente normal."},{"fecha":"2026-06-04","tipo":"info","hito":"Primer panel endocrino completo. Hemograma + hepatograma + hierro al día."},{"fecha":"2026-06-05","tipo":"mejora","hito":"Femmto: 17.3% grasa (mínimo histórico), MME 34.5kg."},{"fecha":"2026-08-11","tipo":"mejora","hito":"Lab 11/08/2026: glucemia 88, HbA1c 5.3, hepatograma normal, creatinina 1.21 y vitamina D 29."}],"farmacologia":[{"fecha":"2023-07","evento":"Procetoken (fenofibrato) 100mg"},{"fecha":"2024-05","evento":"Rosuvastatina + fenofibrato (referido)"},{"fecha":"2025-03","evento":"Inicio Metformina 850mg"},{"fecha":"2025-06","evento":"Fenofibrato sube a 150mg"},{"fecha":"2025-11","evento":"Inicio Ozempic (semaglutida) 0.25mg"}]};
+</script>
+<script>
+/* ============ ESTADO GLOBAL ============ */
+let DATA = JSON.parse(JSON.stringify(EMBEDDED_DATA));
+let charts = {};
+let updates = []; // log de cargas
+
+const C = {
+  blue:'#1e6fe0', blueDeep:'#0b4fb0', bright:'#3d8bff', cyan:'#16b1c9',
+  teal:'#0f9d8f', sky:'#5ab4f5', green:'#1aa56b', amber:'#d98a1f',
+  red:'#d6453d', violet:'#6d5ce0', ink:'#0f2744', mute:'#9bb0c8', line:'#dde9f5'
+};
+const FONT = "'Sora', sans-serif";
+
+/* ============ HELPERS ============ */
+const $ = (s,r=document)=>r.querySelector(s);
+const el = (tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;};
+const num = (v)=> v==null?'—':(typeof v==='number'?v.toLocaleString('es-AR'):v);
+
+function destroyCharts(){ Object.values(charts).forEach(c=>{try{c.destroy();}catch(e){}}); charts={}; }
+
+if(typeof Chart!=='undefined'){
+  Chart.defaults.font.family = FONT;
+  Chart.defaults.font.size = 11;
+  Chart.defaults.color = '#6b829e';
+  Chart.defaults.plugins.legend.labels.boxWidth = 10;
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.padding = 14;
+  Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15,39,68,.94)';
+  Chart.defaults.plugins.tooltip.padding = 11;
+  Chart.defaults.plugins.tooltip.cornerRadius = 9;
+  Chart.defaults.plugins.tooltip.titleFont = {family:FONT,weight:'600'};
+  Chart.defaults.plugins.tooltip.bodyFont = {family:"'Spline Sans Mono', monospace"};
+}
+
+const grid = {color:'#edf3fa', drawTicks:false};
+const baseScale = (extra={})=>({x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid,border:{display:false}},...extra});
+function chartOpts(extra={}){
+  return {responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},
+    plugins:{legend:{display:true,position:'top',align:'end'}},
+    scales:baseScale(), ...extra};
+}
+function mkChart(id,cfg){const c=$('#'+id);if(c && typeof Chart!=='undefined'){try{charts[id]=new Chart(c,cfg);}catch(e){console.warn('chart',id,e);}}}
+function gradient(ctx,area,c1,c2){const g=ctx.createLinearGradient(0,area.top,0,area.bottom);g.addColorStop(0,c1);g.addColorStop(1,c2);return g;}
+
+/* ============ NAVEGACIÓN ============ */
+const VIEWS = [
+  ['resumen','Resumen', renderResumen],
+  ['metabolico','Metabólico', renderMetabolico],
+  ['lipidos','Lípidos', renderLipidos],
+  ['composicion','Composición', renderComposicion],
+  ['actividad','Actividad física', renderActividad],
+  ['labs','Laboratorio', renderLabs],
+  ['recorrido','Recorrido', renderRecorrido],
+  ['nextsteps','Next steps', renderNextSteps],
+  ['datos','Datos & export', renderDatos],
+];
+
+function buildNav(){
+  const nav = $('#nav'); nav.innerHTML='';
+  VIEWS.forEach(([id,label],i)=>{
+    const b = el('button',i===0?'on':'',label);
+    b.dataset.v = id;
+    b.onclick = ()=> go(id);
+    nav.appendChild(b);
+  });
+}
+function go(id){
+  $$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===id));
+  const main = $('#main');
+  destroyCharts();
+  main.innerHTML='';
+  const v = VIEWS.find(x=>x[0]===id);
+  const view = el('section','view on');
+  view.id='view-'+id;
+  main.appendChild(view);
+  v[2](view);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+
+/* ============ KPI STRIP ============ */
+function renderKPIs(){
+  const k = DATA.kpis;
+  const strip = $('#kpiStrip'); strip.innerHTML='';
+  const items = [
+    {v:k.peso_kg,u:'kg',l:'Peso',t:'−10.6 desde mar-25'},
+    {v:k.grasa_pct,u:'%',l:'Grasa corporal',t:'mínimo histórico'},
+    {v:k.mme_kg,u:'kg',l:'Masa muscular',t:'+2.9 kg'},
+    {v:k.hba1c,u:'%',l:'HbA1c',t:'fuera de prediab.'},
+    {v:k.homa,u:'',l:'HOMA-IR',t:'sin resist.'},
+    {v:k.vo2max,u:'',l:'VO₂max',t:'ml/kg/min'},
+    {v:k.ldl,u:'',l:'LDL',t:'óptimo'},
+  ];
+  items.forEach(it=>{
+    const d = el('div','kpi');
+    d.innerHTML = `<div class="k-val">${it.v}<span class="k-unit">${it.u}</span></div>
+      <div class="k-lbl">${it.l}</div><div class="k-trend">${it.t}</div>`;
+    strip.appendChild(d);
+  });
+}
+
+/* stamp */
+function stamp(){
+  const d = new Date();
+  $('#footStamp').textContent = 'Render: '+d.toLocaleString('es-AR');
+}
+/* ============ VISTA: RESUMEN ============ */
+function renderResumen(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Panorama general</div><h2>El arco completo</h2><p>Tres años para revertir un síndrome metabólico y construir, con datos de múltiples fuentes independientes, la mejor forma física documentada de tu vida adulta.</p>'));
+
+  // tiles destacados
+  const tiles = el('div','grid g4');
+  [
+    {l:'Síndrome metabólico',v:'Resuelto',cls:'ok',sub:'glucosa·lípidos·hígado'},
+    {l:'Hígado graso',v:'Resuelto',cls:'ok',sub:'esteatosis ausente may-26'},
+    {l:'Triglicéridos',v:'98',sub:'mg/dl · era 1189 (2012)',cls:'ok'},
+    {l:'HOMA-IR',v:'1.2',sub:'era 2.49 (2023)',cls:'ok'},
+  ].forEach(t=>{
+    const d=el('div','tile '+(t.cls||''));
+    d.innerHTML=`<div class="t-lbl">${t.l}</div><div class="t-val">${t.v}</div><div class="t-sub">${t.sub}</div>`;
+    tiles.appendChild(d);
+  });
+  v.appendChild(tiles);
+
+  v.appendChild(el('div','note ok','<b>La historia central.</b> No fue pérdida de peso: fue recomposición. Perdiste ~10 kg de grasa mientras ganabas masa muscular, confirmado por dos metodologías independientes (antropometría ISAK y bioimpedancia Femmto). Todos los ejes que en 2023 cumplían criterios de síndrome metabólico están hoy normalizados o en rango óptimo.'));
+
+  // dos charts grandes
+  const g = el('div','grid g2');
+  g.appendChild(card('Peso vs grasa corporal','La divergencia que define la recomposición','rChartComp','chart-h'));
+  g.appendChild(card('Marcadores metabólicos · 2023 → hoy','Cada eje, antes y ahora','rChartBars','chart-h'));
+  v.appendChild(g);
+
+  // alerta nueva
+  v.appendChild(el('div','note bad','<b>⚠ A revisar — fibrilación auricular.</b> El Apple Watch registró carga de FA ~2% constante en 13 mediciones (mar–may 2026). Es tamizaje, no diagnóstico, pero el registro persistente sumado al antecedente de hipertrofia septal e HTA diastólica amerita evaluación cardiológica. Lo encontrás detallado en <b>Next steps</b>.'));
+
+  setTimeout(()=>{
+    const fem = DATA.series.femmto.filter(x=>x.mme_kg!=null && x.mgc_porcentaje!=null);
+    const labs = fem.map(x=>fmtDate(x.fecha));
+    mkChart('rChartComp',{type:'line',
+      data:{labels:labs,datasets:[
+        {label:'Peso (kg)',data:fem.map(x=>x.peso_kg),borderColor:C.blue,backgroundColor:'transparent',borderWidth:2.5,tension:.35,pointRadius:0,yAxisID:'y'},
+        {label:'Grasa (%)',data:fem.map(x=>x.mgc_porcentaje),borderColor:C.cyan,borderWidth:2.5,tension:.35,pointRadius:0,yAxisID:'y1',
+          fill:true,backgroundColor:(ctx)=>{const{ctx:c,chartArea:a}=ctx.chart;return a?gradient(c,a,'rgba(22,177,201,.18)','rgba(22,177,201,0)'):'transparent';}}
+      ]},
+      options:chartOpts({scales:{x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:9}}},
+        y:{position:'left',grid,border:{display:false},title:{display:true,text:'kg'}},
+        y1:{position:'right',grid:{display:false},border:{display:false},title:{display:true,text:'%'}}}})});
+
+    mkChart('rChartBars',{type:'bar',
+      data:{labels:['Glucemia','HbA1c×20','HOMA×40','Triglic.'],datasets:[
+        {label:'2023 (peor)',data:[120,124,100,131],backgroundColor:C.red+'cc',borderRadius:7},
+        {label:'Hoy',data:[94,110,48,98],backgroundColor:C.green+'cc',borderRadius:7}
+      ]},
+      options:chartOpts({plugins:{legend:{display:true,position:'top',align:'end'},
+        tooltip:{callbacks:{label:(c)=>{const real={0:c.dataset.data[0],};return c.dataset.label+': '+c.formattedValue;}}}},
+        scales:baseScale()})});
+  },60);
+}
+
+/* ============ VISTA: METABÓLICO ============ */
+function renderMetabolico(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Glucosa & insulina</div><h2>La reversión central</h2><p>El eje donde más cambió tu fisiología: de resistencia a la insulina franca a sensibilidad conservada.</p>'));
+
+  const t = el('div','grid g4');
+  [
+    {l:'Glucemia',v:'94',sub:'mg/dl · de 133 (jul-23)',cls:'ok'},
+    {l:'HbA1c',v:'5.5',sub:'% · de 6.2 (2023)',cls:'ok'},
+    {l:'HOMA-IR',v:'1.2',sub:'de 2.49 · sin RI',cls:'ok'},
+    {l:'Insulina basal',v:'5.3',sub:'µUI/ml · de 8.4',cls:'ok'},
+  ].forEach(x=>t.appendChild(tile(x)));
+  v.appendChild(t);
+
+  const g = el('div','grid g2');
+  g.appendChild(card('HbA1c en el tiempo','Umbral prediabetes: 5.7%','mHba1c','chart-h'));
+  g.appendChild(card('Glucemia y HOMA-IR','Dos lentes de la misma mejora','mGluco','chart-h'));
+  v.appendChild(g);
+
+  v.appendChild(el('div','note','<b>El marcador más elegante:</b> la insulina basal cayó de 8.4 a 5.3 µUI/ml — tu páncreas ya no sobreproduce insulina para sostener la glucemia. El HOMA subió levemente de 0.5 (feb) a 1.2 (may) pero sigue muy lejos del umbral de insulinorresistencia (3.5): es variabilidad normal entre extracciones.'));
+  v.appendChild(el('div','note ok','<b>Diabetes autoinmune descartada:</b> anti-GAD y anti-insulina negativos (jun-2025). El cuadro fue exclusivamente metabólico — el tipo reversible con estilo de vida, que es justo lo que muestran los números.'));
+
+  // tabla
+  const c = el('div','card');
+  c.innerHTML='<div class="card-h"><h3>Serie glucometabólica completa</h3></div>';
+  const tbl = el('table','tbl');
+  tbl.innerHTML='<tr><th>Fecha</th><th>Glucemia</th><th>HbA1c</th><th>HOMA</th><th>Insulina</th><th>Contexto</th></tr>';
+  DATA.series.glucometabolica.forEach(r=>{
+    const tr=el('tr');
+    const cls = r.homa==null?'':(r.homa>=2?'cell-bad':r.homa>=1?'cell-warn':'cell-ok');
+    tr.innerHTML=`<td class="lbl">${fmtDate(r.fecha)}</td><td>${num(r.glucemia)}</td><td>${num(r.hba1c)}</td>
+      <td class="${cls}">${num(r.homa)}</td><td>${num(r.insulina)}</td><td style="font-family:var(--sans);font-size:12px;color:var(--ink-mute)">${r.contexto||''}</td>`;
+    tbl.appendChild(tr);
+  });
+  c.appendChild(tbl); v.appendChild(c);
+
+  setTimeout(()=>{
+    const G = DATA.series.glucometabolica;
+    const hbaPts = G.filter(x=>x.hba1c!=null);
+    mkChart('mHba1c',{type:'line',
+      data:{labels:hbaPts.map(x=>fmtDate(x.fecha)),datasets:[
+        {label:'HbA1c (%)',data:hbaPts.map(x=>x.hba1c),borderColor:C.violet,borderWidth:3,tension:.3,
+          pointRadius:5,pointBackgroundColor:hbaPts.map(x=>x.hba1c>=6?C.red:x.hba1c>=5.7?C.amber:C.green),pointBorderColor:'#fff',pointBorderWidth:2,
+          fill:true,backgroundColor:(ctx)=>{const{ctx:c,chartArea:a}=ctx.chart;return a?gradient(c,a,'rgba(109,92,224,.14)','rgba(109,92,224,0)'):'transparent';}},
+        {label:'Umbral 5.7',data:hbaPts.map(()=>5.7),borderColor:C.mute,borderDash:[6,4],borderWidth:1.5,pointRadius:0}
+      ]},
+      options:chartOpts({scales:baseScale({y:{grid,border:{display:false},min:5,max:6.4}})})});
+
+    const gp = G.filter(x=>x.glucemia!=null);
+    mkChart('mGluco',{type:'line',
+      data:{labels:gp.map(x=>fmtDate(x.fecha)),datasets:[
+        {label:'Glucemia (mg/dl)',data:gp.map(x=>x.glucemia),borderColor:C.blue,borderWidth:2.5,tension:.3,pointRadius:4,pointBackgroundColor:C.blue,yAxisID:'y'},
+        {label:'HOMA-IR',data:gp.map(x=>x.homa),borderColor:C.amber,borderWidth:2.5,tension:.3,pointRadius:4,pointBackgroundColor:C.amber,yAxisID:'y1',spanGaps:true}
+      ]},
+      options:chartOpts({scales:{x:{grid:{display:false},ticks:{font:{size:9}}},
+        y:{position:'left',grid,border:{display:false},min:80,max:140,title:{display:true,text:'mg/dl'}},
+        y1:{position:'right',grid:{display:false},border:{display:false},min:0,max:3,title:{display:true,text:'HOMA'}}}})});
+  },60);
+}
+
+/* ============ VISTA: LÍPIDOS ============ */
+function renderLipidos(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Perfil lipídico</div><h2>De 1189 a 98</h2><p>Catorce años de triglicéridos accidentados que hoy llegan al mejor perfil de todo el registro.</p>'));
+
+  const t = el('div','grid g4');
+  [
+    {l:'Triglicéridos',v:'98',sub:'mg/dl · óptimo',cls:'ok'},
+    {l:'HDL',v:'45',sub:'mg/dl · era 29 (2015)',cls:'ok'},
+    {l:'LDL',v:'65',sub:'mg/dl · óptimo',cls:'ok'},
+    {l:'LP(a)',v:'17',sub:'nmol/l · riesgo bajo',cls:'ok'},
+  ].forEach(x=>t.appendChild(tile(x)));
+  v.appendChild(t);
+
+  v.appendChild(card('Triglicéridos · 2012–2026','El descenso de fondo de toda la serie','lTrig','chart-h lg'));
+  const g = el('div','grid g2');
+  g.appendChild(card('Colesterol total · HDL · LDL','Fraccionamiento histórico','lCol','chart-h'));
+  g.appendChild(card('Cociente Colesterol/HDL','Indicador de riesgo cardiovascular','lRatio','chart-h'));
+  v.appendChild(g);
+
+  v.appendChild(el('div','note ok','<b>El perfil de mayo (lab 13/05) confirma el de febrero:</b> TG 98, LDL 65, HDL 45, y por primera vez en este ciclo una LP(a) de 17 nmol/l — riesgo genético bajo. El cociente Col/HDL de 2.8 está muy por debajo del umbral de riesgo (4.5).'));
+
+  setTimeout(()=>{
+    const L = DATA.series.lipidica;
+    mkChart('lTrig',{type:'line',
+      data:{labels:L.map(x=>fmtDate(x.fecha,true)),datasets:[
+        {label:'Triglicéridos (mg/dl)',data:L.map(x=>x.tg),borderColor:C.red,borderWidth:2.5,tension:.3,
+          pointRadius:3,pointBackgroundColor:L.map(x=>x.tg>400?C.red:x.tg>150?C.amber:C.green),pointBorderColor:'#fff',pointBorderWidth:1.5,spanGaps:true,
+          fill:true,backgroundColor:(ctx)=>{const{ctx:c,chartArea:a}=ctx.chart;return a?gradient(c,a,'rgba(214,69,61,.13)','rgba(214,69,61,0)'):'transparent';}},
+        {label:'Deseable <150',data:L.map(()=>150),borderColor:C.mute,borderDash:[6,4],borderWidth:1.5,pointRadius:0}
+      ]},
+      options:chartOpts({scales:baseScale({x:{grid:{display:false},ticks:{maxTicksLimit:12,font:{size:9}}}})})});
+
+    const Lc = L.filter(x=>x.ct!=null||x.hdl!=null);
+    mkChart('lCol',{type:'line',
+      data:{labels:Lc.map(x=>fmtDate(x.fecha,true)),datasets:[
+        {label:'Colesterol total',data:Lc.map(x=>x.ct),borderColor:C.blue,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
+        {label:'HDL',data:Lc.map(x=>x.hdl),borderColor:C.green,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true},
+        {label:'LDL',data:Lc.map(x=>x.ldl),borderColor:C.amber,borderWidth:2,tension:.3,pointRadius:2,spanGaps:true}
+      ]},options:chartOpts({scales:baseScale({x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:9}}}})})});
+
+    const Lr = L.filter(x=>x.col_hdl!=null);
+    mkChart('lRatio',{type:'bar',
+      data:{labels:Lr.map(x=>fmtDate(x.fecha,true)),datasets:[
+        {label:'Col/HDL',data:Lr.map(x=>x.col_hdl),borderRadius:6,
+          backgroundColor:Lr.map(x=>x.col_hdl>=5?C.red+'cc':x.col_hdl>=4?C.amber+'cc':C.green+'cc')},
+        {label:'Umbral 4.5',data:Lr.map(()=>4.5),type:'line',borderColor:C.mute,borderDash:[6,4],borderWidth:1.5,pointRadius:0}
+      ]},options:chartOpts({scales:baseScale({x:{grid:{display:false},ticks:{maxTicksLimit:8,font:{size:9}}}})})});
+  },60);
+}
+
+/* mini helpers compartidos */
+function card(title,sub,canvasId,chartClass){
+  const c = el('div','card');
+  c.innerHTML = `<div class="card-h"><h3>${title}</h3>${sub?`<span class="tag">${sub}</span>`:''}</div>
+    <div class="${chartClass}"><canvas id="${canvasId}"></canvas></div>`;
+  return c;
+}
+function tile(x){
+  const d=el('div','tile '+(x.cls||''));
+  d.innerHTML=`<div class="t-lbl">${x.l}</div><div class="t-val">${x.v}${x.vu?`<small> ${x.vu}</small>`:''}</div><div class="t-sub">${x.sub||''}</div>`;
+  return d;
+}
+function fmtDate(s,short){
+  if(!s) return '';
+  // formats: "2026-05", "2026-05-13", "18/03", "2025-03-18", "feb-25"
+  if(/^\d{4}-\d{2}$/.test(s)){const [y,m]=s.split('-');return MONTHS[+m-1]+'-'+y.slice(2);}
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const [y,m,d]=s.split('-');return short?MONTHS[+m-1]+'-'+y.slice(2):d+'/'+m+'/'+y.slice(2);}
+  return s;
+}
+const MONTHS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+/* ============ VISTA: COMPOSICIÓN ============ */
+function renderComposicion(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Composición corporal</div><h2>Recomposición confirmada</h2><p>21 mediciones Femmto y 3 evaluaciones ISAK que cuentan la misma historia por dos métodos distintos.</p>'));
+
+  const t = el('div','grid g4');
+  [
+    {l:'Grasa (Femmto)',v:'17.3',sub:'% · mínimo histórico',cls:'ok'},
+    {l:'Masa muscular',v:'34.5',sub:'kg · +2.9 desde may',cls:'ok'},
+    {l:'Σ6 pliegues (ISAK)',v:'49.0',sub:'mm · −6.5',cls:'ok'},
+    {l:'Brazo corregido',v:'Z+2.78',sub:'muy sobre media',cls:'ok'},
+  ].forEach(x=>t.appendChild(tile(x)));
+  v.appendChild(t);
+
+  const g = el('div','grid g2');
+  g.appendChild(card('Peso vs grasa corporal','19 mediciones Femmto (mar-25 → jun-26)','cComp','chart-h'));
+  g.appendChild(card('Masa muscular esquelética','El motor de la ganancia','cMme','chart-h'));
+  v.appendChild(g);
+
+  v.appendChild(el('div','section-title','ISAK #3 — fraccionamiento tisular (94 días)'));
+  const c=el('div','card');
+  const tbl=el('table','tbl');
+  tbl.innerHTML='<tr><th>Variable</th><th>Anterior</th><th>Actual</th><th>Cambio</th></tr>';
+  const I=DATA.isak;
+  [
+    ['Tejido adiposo (Kerr)',I.tejido_adiposo.previo+' kg',I.tejido_adiposo.actual+' kg',(I.tejido_adiposo.actual-I.tejido_adiposo.previo).toFixed(2)+' kg','down'],
+    ['Tejido muscular (Lee)',I.tejido_muscular.previo+' kg',I.tejido_muscular.actual+' kg','+'+(I.tejido_muscular.actual-I.tejido_muscular.previo).toFixed(2)+' kg','up'],
+    ['% adiposo',I.grasa_pct.previo+'%',I.grasa_pct.actual+'%',(I.grasa_pct.actual-I.grasa_pct.previo).toFixed(2),'down'],
+    ['% muscular',I.musculo_pct.previo+'%',I.musculo_pct.actual+'%','+'+(I.musculo_pct.actual-I.musculo_pct.previo).toFixed(2),'up'],
+    ['Brazo corregido',I.brazo_corregido.previo+' cm',I.brazo_corregido.actual+' cm','+'+(I.brazo_corregido.actual-I.brazo_corregido.previo).toFixed(2)+' cm','up'],
+  ].forEach(r=>{
+    const tr=el('tr');
+    tr.innerHTML=`<td class="lbl">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="cell-ok">${r[3]}</td>`;
+    tbl.appendChild(tr);
+  });
+  c.appendChild(tbl); v.appendChild(c);
+
+  v.appendChild(el('div','note ok','<b>Recomposición de manual:</b> en 94 días perdiste 1.19 kg de grasa y ganaste 1.05 kg de músculo a la vez. Que el peso suba levemente mientras la grasa baja al 17.3% es exactamente la firma de la recomposición — no del déficit calórico simple. El motor es identificable: las sesiones de fuerza pasaron de 0 a 10 por mes.'));
+
+  setTimeout(()=>{
+    const fem=DATA.series.femmto.filter(x=>x.mme_kg!=null && x.mgc_porcentaje!=null);
+    const labs=fem.map(x=>fmtDate(x.fecha));
+    mkChart('cComp',{type:'line',data:{labels:labs,datasets:[
+      {label:'Peso (kg)',data:fem.map(x=>x.peso_kg),borderColor:C.blue,borderWidth:2.5,tension:.35,pointRadius:0,yAxisID:'y'},
+      {label:'Grasa (%)',data:fem.map(x=>x.mgc_porcentaje),borderColor:C.cyan,borderWidth:2.5,tension:.35,pointRadius:0,yAxisID:'y1',
+        fill:true,backgroundColor:(ctx)=>{const{ctx:c,chartArea:a}=ctx.chart;return a?gradient(c,a,'rgba(22,177,201,.16)','rgba(22,177,201,0)'):'transparent';}}
+    ]},options:chartOpts({scales:{x:{grid:{display:false},ticks:{maxTicksLimit:7,font:{size:9}}},
+      y:{position:'left',grid,border:{display:false}},y1:{position:'right',grid:{display:false},border:{display:false}}}})});
+    mkChart('cMme',{type:'line',data:{labels:labs,datasets:[
+      {label:'MME (kg)',data:fem.map(x=>x.mme_kg),borderColor:C.teal,borderWidth:3,tension:.35,pointRadius:0,
+        fill:true,backgroundColor:(ctx)=>{const{ctx:c,chartArea:a}=ctx.chart;return a?gradient(c,a,'rgba(15,157,143,.2)','rgba(15,157,143,0)'):'transparent';}}
+    ]},options:chartOpts({plugins:{legend:{display:false}},scales:baseScale({x:{grid:{display:false},ticks:{maxTicksLimit:7,font:{size:9}}}})})});
+  },60);
+}
+
+/* ============ VISTA: ACTIVIDAD (Entrenamiento + Deporte fusionados) ============ */
+function renderActividad(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Actividad física</div><h2>Entrenamiento & rendimiento</h2><p>Toda la actividad en una sola vista: el histórico de sesiones, la tanda detallada reciente del Apple Watch, y los marcadores cardiorrespiratorios.</p>'));
+
+  const r=DATA.deporte.resumen;
+  const t=el('div','grid g4');
+  [
+    {l:'Sesiones histór.',v:num(r.total_historico_sesiones),sub:r.total_historico_horas+' h totales'},
+    {l:'Workouts mar–jun',v:'48',sub:r.horas_periodo+' h · '+num(r.kcal_periodo)+' kcal'},
+    {l:'Ciclismo',v:num(r.ciclismo_km),sub:'km · '+r.ciclismo_rutas+' rutas · '+r.ciclismo_paises+' países'},
+    {l:'Sueño promedio',v:DATA.deporte.sueno.promedio_h,vu:'h',sub:DATA.deporte.sueno.noches+' noches'},
+  ].forEach(x=>t.appendChild(tile(x)));
+  v.appendChild(t);
+
+  v.appendChild(el('div','section-title','Volumen mensual por modalidad'));
+  v.appendChild(card('Sesiones por mes · ene-2025 → jun-2026','El viraje hacia la fuerza','aWorkout','chart-h lg'));
+
+  v.appendChild(el('div','note','<b>La tendencia del año:</b> la fuerza pasó de 0 sesiones/mes (ene–may 2025) a ser el pilar estable (27 de los últimos 48 workouts, ~9/mes). Eso explica la ganancia muscular. En contrapartida, el viraje desde el volumen aeróbico hizo descender levemente el VO₂max.'));
+
+  v.appendChild(el('div','section-title','Tanda reciente — Apple Watch (mar–jun 2026)'));
+  const g=el('div','grid g2');
+  g.appendChild(card('Distribución por tipo','48 workouts detallados','aTipo','chart-h sm'));
+  g.appendChild(card('VO₂max · HRV · FC reposo','18 meses de marcadores','aCardio','chart-h sm'));
+  v.appendChild(g);
+
+  // tabla por tipo
+  const c=el('div','card');
+  c.innerHTML='<div class="card-h"><h3>Resumen por tipo de entrenamiento</h3><span class="tag">mar–jun 2026</span></div>';
+  const tbl=el('table','tbl');
+  tbl.innerHTML='<tr><th>Tipo</th><th>Sesiones</th><th>Horas</th><th>Kcal</th><th>FC media</th></tr>';
+  DATA.deporte.por_tipo.forEach(x=>{
+    const tr=el('tr');
+    tr.innerHTML=`<td class="lbl">${x.tipo}</td><td>${x.sesiones}</td><td>${x.horas}</td><td>${num(x.kcal)}</td><td>${x.fc}</td>`;
+    tbl.appendChild(tr);
+  });
+  c.appendChild(tbl); v.appendChild(c);
+
+  v.appendChild(el('div','note warn','<b>VO₂max en descenso leve (44.0 → 38.0 en 4 meses)</b> por el cambio de volumen aeróbico a fuerza. La HRV se mantiene estable ~30 ms (extremo bajo), sensible a sueño y carga. Si querés frenar la caída del VO₂max sin resignar fuerza, alcanza con sostener algo de aeróbico continuo — las salidas largas de bici sirven.'));
+
+  setTimeout(()=>{
+    const M=DATA.deporte.mensual;
+    const labs=M.map(x=>fmtDate(x.mes));
+    mkChart('aWorkout',{type:'bar',data:{labels:labs,datasets:[
+      {label:'Fuerza',data:M.map(x=>x.fuerza),backgroundColor:C.green+'dd',stack:'s',borderRadius:4},
+      {label:'Bici',data:M.map(x=>x.bici),backgroundColor:C.blue+'dd',stack:'s',borderRadius:4},
+      {label:'Yoga',data:M.map(x=>x.yoga),backgroundColor:C.amber+'dd',stack:'s',borderRadius:4},
+      {label:'Otros',data:M.map(x=>x.otros),backgroundColor:C.mute+'cc',stack:'s',borderRadius:4}
+    ]},options:chartOpts({scales:{x:{grid:{display:false},stacked:true,ticks:{maxTicksLimit:18,font:{size:9}}},y:{grid,border:{display:false},stacked:true}}})});
+
+    const P=DATA.deporte.por_tipo;
+    mkChart('aTipo',{type:'doughnut',data:{labels:P.map(x=>x.tipo),datasets:[
+      {data:P.map(x=>x.sesiones),backgroundColor:[C.green,C.blue,C.violet,C.teal,C.cyan,C.amber,C.red],borderWidth:2,borderColor:'#fff'}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{boxWidth:10,font:{size:11},padding:9}}},cutout:'58%'}});
+
+    const cm=DATA.deporte.cardio_mensual;
+    mkChart('aCardio',{type:'line',data:{labels:cm.labels,datasets:[
+      {label:'VO₂max',data:cm.vo2max,borderColor:C.blue,borderWidth:2.5,tension:.3,pointRadius:0,yAxisID:'y'},
+      {label:'HRV',data:cm.hrv,borderColor:C.violet,borderWidth:2,tension:.3,pointRadius:0,yAxisID:'y1'},
+      {label:'FC reposo',data:cm.fc_reposo,borderColor:C.red,borderWidth:2,tension:.3,pointRadius:0,yAxisID:'y1'}
+    ]},options:chartOpts({plugins:{legend:{display:true,position:'top',align:'end',labels:{font:{size:10},padding:8}}},
+      scales:{x:{grid:{display:false},ticks:{maxTicksLimit:9,font:{size:8}}},
+        y:{position:'left',grid,border:{display:false},min:32,max:50,title:{display:true,text:'VO₂'}},
+        y1:{position:'right',grid:{display:false},border:{display:false},min:25,max:70}}})});
+  },60);
+}
+
+/* ============ VISTA: LABORATORIO ============ */
+function renderLabs(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Laboratorio</div><h2>Último panel completo</h2><p>Resultados del lab más reciente integrado (11/08/2026, Centro Medicus) con interpretación embebida marcador por marcador.</p>'));
+
+  const L=DATA.labs_recientes.marcadores;
+  // Grupos de tablas
+  const groups=[
+    ['Metabolismo & glucosa',[
+      ['Glucosa',L.quimica.glucosa],['HbA1c',L.quimica.hba1c_pct],
+      ['Insulina',L.metabolismo.insulina],['HOMA-IR',L.metabolismo.homa]
+    ]],
+    ['Perfil lipídico',[
+      ['Colesterol total',L.perfil_lipidico.colesterol_total],['Triglicéridos',L.perfil_lipidico.trigliceridos],
+      ['HDL',L.perfil_lipidico.hdl],['LDL',L.perfil_lipidico.ldl],['LP(a)',L.perfil_lipidico.lp_a]
+    ]],
+    ['Hígado & proteínas',[
+      ['TGO (AST)',L.hepatograma.got_ast],['TGP (ALT)',L.hepatograma.gpt_alt],
+      ['Fosfatasa alc.',L.hepatograma.fosfatasa_alcalina],['Albúmina',L.hepatograma.albumina]
+    ]],
+    ['Minerales & hierro',[
+      ['Calcio',L.minerales.calcio],['Fósforo',L.minerales.fosforo],
+      ['Magnesio',L.minerales.magnesio],['Hierro',L.minerales.hierro],['Ferritina',L.hierro_deposito.ferritina]
+    ]],
+    ['Renal & ionograma',[
+      ['Creatinina',L.quimica.creatinina],['Urea',L.quimica.urea],
+      ['Sodio',L.ionograma.sodio],['Potasio',L.ionograma.potasio],['Cloro',L.ionograma.cloro]
+    ]],
+    ['Vitaminas',[
+      ['Vitamina B12',L.vitaminas.vitamina_b12],['Ácido fólico',L.vitaminas.acido_folico]
+    ]],
+  ];
+  const wrap=el('div','grid g2');
+  groups.forEach(([title,rows])=>{
+    const c=el('div','card');
+    c.innerHTML=`<div class="card-h"><h3>${title}</h3></div>`;
+    const tbl=el('table','tbl');
+    tbl.innerHTML='<tr><th>Marcador</th><th>Valor</th><th>Ref.</th><th>Estado</th></tr>';
+    rows.forEach(([name,m])=>{
+      if(!m)return;
+      const st=m.estado||'normal';
+      const cls=st.includes('alto')||st.includes('elevad')||st.includes('bajo')||st.includes('dudoso')||st.includes('limite')?'warn':st.includes('optimo')||st==='normal'?'ok':'';
+      const pill=cls==='warn'?`<span class="pill warn">${st.replace(/_/g,' ')}</span>`:`<span class="pill ok">ok</span>`;
+      const tr=el('tr');
+      tr.innerHTML=`<td class="lbl">${name}</td><td>${m.valor} ${m.unidad||''}</td><td style="font-family:var(--sans);font-size:11px;color:var(--ink-faint)">${m.ref||'—'}</td><td>${pill}</td>`;
+      tbl.appendChild(tr);
+    });
+    c.appendChild(tbl); wrap.appendChild(c);
+  });
+  v.appendChild(wrap);
+
+  v.appendChild(el('div','note warn','<b>Dos marcadores para vigilar la tendencia:</b> la <b>ferritina</b> subió a 359.8 (sobre el tope de 320) — en atleta sin inflamación suele reflejar buenos depósitos, pero si sigue subiendo conviene medir saturación de transferrina. La <b>vitamina B12</b> bajó a 233 (tercio inferior), coherente con la Metformina activa, que reduce su absorción.'));
+  v.appendChild(el('div','note ok','<b>Uroanálisis completamente normal:</b> sin proteinuria, lo que confirma que la creatinina de 1.27 es de origen muscular y no daño renal. Cristales de oxalato escasos, hallazgo frecuente e inespecífico (sin litiasis en ecografías).'));
+}
+/* ============ VISTA: RECORRIDO (timeline) ============ */
+function renderRecorrido(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Línea de tiempo</div><h2>El recorrido 2012–2026</h2><p>Cada hito del camino, de los triglicéridos en 1189 a la reversión completa.</p>'));
+
+  const g=el('div','grid g3');
+  [
+    {l:'Años de registro',v:'14',sub:'2012 → 2026'},
+    {l:'Hitos documentados',v:DATA.timeline.length,sub:'lab·imagen·composición'},
+    {l:'Intervenciones',v:DATA.farmacologia.length,sub:'farmacológicas'},
+  ].forEach(x=>g.appendChild(tile(x)));
+  v.appendChild(g);
+
+  const c=el('div','card');
+  const tl=el('div','tl');
+  DATA.timeline.forEach(h=>{
+    const item=el('div','tl-item '+(h.tipo||''));
+    item.innerHTML=`<div class="tl-date">${fmtTLDate(h.fecha)}</div><div class="tl-title">${h.hito.split('.')[0]}</div><div class="tl-desc">${h.hito.split('.').slice(1).join('.').trim()}</div>`;
+    tl.appendChild(item);
+  });
+  c.appendChild(tl); v.appendChild(c);
+
+  v.appendChild(el('div','note ok','<b>El panorama:</b> en menos de tres años revertiste un síndrome metabólico completo, resolviste un hígado graso moderado-severo, normalizaste tu perfil lipídico y glucémico, y ganaste masa muscular medible por dos métodos. Estás, objetivamente, en la mejor forma física documentada de tu vida adulta.'));
+}
+function fmtTLDate(s){
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){const[y,m,d]=s.split('-');return MONTHS[+m-1].toUpperCase()+' '+y;}
+  if(/^\d{4}-\d{2}$/.test(s)){const[y,m]=s.split('-');return MONTHS[+m-1].toUpperCase()+' '+y;}
+  return s.toUpperCase();
+}
+
+/* ============ VISTA: NEXT STEPS ============ */
+function renderNextSteps(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Próximos pasos</div><h2>Next steps</h2><p>Cabos sueltos a cerrar, ordenados por prioridad. Ninguno contradice el panorama excelente: son afinamientos de seguimiento.</p>'));
+
+  const order={alta:0,media:1,baja:2};
+  const sorted=[...DATA.next_steps].sort((a,b)=>order[a.prioridad]-order[b.prioridad]);
+  const cont=el('div','grid');cont.style.gap='12px';
+  let i=1;
+  sorted.forEach(s=>{
+    const cls=s.prioridad==='alta'?'':s.prioridad==='media'?'warn':'info';
+    const step=el('div','step '+cls);
+    const pill=s.prioridad==='alta'?'<span class="pill bad">Alta</span>':s.prioridad==='media'?'<span class="pill warn">Media</span>':'<span class="pill info">Baja</span>';
+    // título corto = primeras palabras antes de ":"
+    const parts=s.item.split(/:|\(/);
+    const title=parts[0].trim();
+    step.innerHTML=`<div class="step-num">${i++}</div><div class="step-body"><h4>${title} ${pill}</h4><p>${s.item}</p></div>`;
+    cont.appendChild(step);
+  });
+  v.appendChild(cont);
+
+  v.appendChild(el('div','note','<b>Las dos prioridades altas son cardiovasculares:</b> la evaluación de la fibrilación auricular detectada por el reloj y la medición de tensión arterial (sin dato desde may-2024). Son los únicos ejes con datos por cerrar en un cuadro por lo demás muy bien documentado.'));
+}
+
+/* ============ VISTA: DATOS & EXPORT ============ */
+function renderDatos(v){
+  v.appendChild(el('div','view-head','<div class="eyebrow">Datos & exportación</div><h2>Actualizá y exportá</h2><p>Subí un JSON nuevo (expediente maestro, laboratorio Medicus/CentraLab o export de Apple Health) y el tablero se actualiza solo. Después, descargá el reporte o los datos consolidados.</p>'));
+
+  // Dropzone
+  const dz=el('div','dropzone');
+  dz.id='dropzone';
+  dz.innerHTML=`<div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12l-4 4m4-4l4 4M5 21h14"/></svg></div>
+    <h4>Arrastrá un archivo JSON o hacé clic para elegir</h4>
+    <p>Acepta expediente maestro, informes de laboratorio Medicus/CentraLab o exports de Apple Health (HealthAutoExport). El reconocimiento de formato es automático.</p>
+    <input type="file" id="fileInput" accept=".json,application/json" multiple style="display:none">`;
+  v.appendChild(dz);
+
+  const logBox=el('div','log');logBox.id='logBox';
+  if(updates.length){updates.forEach(u=>logBox.appendChild(logLine(u.type,u.msg)));}
+  v.appendChild(logBox);
+
+  // Export toolbar
+  v.appendChild(el('div','section-title','Descargar'));
+  const tb=el('div','toolbar');
+  const bPdf=el('button','btn btn-primary','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg> Reporte PDF');
+  bPdf.onclick=exportPDF;
+  const bJson=el('button','btn btn-ghost','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5v18h14V3h-3M9 3h6v3H9z"/></svg> JSON consolidado');
+  bJson.onclick=exportJSON;
+  tb.appendChild(bPdf);tb.appendChild(bJson);
+  v.appendChild(tb);
+  v.appendChild(el('p','',`<span style="font-size:12.5px;color:var(--ink-mute)">El <b>PDF</b> arma un resumen ejecutivo con los KPIs y marcadores actuales, listo para compartir con tus médicos. El <b>JSON consolidado</b> incluye toda la data cargada — sirve para inicializar la próxima sesión.</span>`));
+
+  v.appendChild(el('div','section-title','Estado de los datos'));
+  const c=el('div','card');
+  const tbl=el('table','tbl');
+  tbl.innerHTML='<tr><th>Bloque</th><th>Registros</th><th>Último dato</th></tr>';
+  const rows=[
+    ['Serie glucometabólica',DATA.series.glucometabolica.length,lastDate(DATA.series.glucometabolica)],
+    ['Serie lipídica',DATA.series.lipidica.length,lastDate(DATA.series.lipidica)],
+    ['Serie hepática',DATA.series.hepatica.length,lastDate(DATA.series.hepatica)],
+    ['Composición (Femmto)',DATA.series.femmto.length,lastDate(DATA.series.femmto)],
+    ['Actividad mensual',DATA.deporte.mensual.length,DATA.deporte.mensual[DATA.deporte.mensual.length-1].mes],
+    ['Hitos (timeline)',DATA.timeline.length,'—'],
+  ];
+  rows.forEach(r=>{const tr=el('tr');tr.innerHTML=`<td class="lbl">${r[0]}</td><td>${r[1]}</td><td>${fmtDate(r[2])||'—'}</td>`;tbl.appendChild(tr);});
+  c.appendChild(tbl);v.appendChild(c);
+
+  setTimeout(setupUpload,40);
+}
+function lastDate(arr){if(!arr||!arr.length)return '';const x=arr[arr.length-1];return x.fecha||x.mes||'';}
+function logLine(type,msg){const d=el('div','log-item '+type);d.innerHTML=`<span>${type==='ok'?'✓':type==='warn'?'⚠':'›'}</span><span>${msg}</span>`;return d;}
+
+/* ============ CARGA DE JSON ============ */
+function setupUpload(){
+  const dz=$('#dropzone'),input=$('#fileInput');
+  if(!dz)return;
+  dz.onclick=()=>input.click();
+  input.onchange=(e)=>handleFiles(e.target.files);
+  ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag');}));
+  dz.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
+}
+function handleFiles(files){
+  [...files].forEach(f=>{
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const json=JSON.parse(reader.result);
+        const res=ingest(json,f.name);
+        pushLog(res.type,res.msg);
+      }catch(err){
+        pushLog('warn','No se pudo leer '+f.name+': JSON inválido');
+      }
+    };
+    reader.readAsText(f);
+  });
+}
+function pushLog(type,msg){updates.push({type,msg});const box=$('#logBox');if(box)box.appendChild(logLine(type,msg));}
+
+/* Detecta el formato y fusiona */
+function ingest(json,name){
+  // 1) Expediente maestro (tiene paciente + series)
+  if(json.series && json.kpis){
+    DATA = deepMerge(DATA,json);
+    refreshAll();
+    return {type:'ok',msg:`${name}: data layer reconocido. Tablero actualizado.`};
+  }
+  // 2) Expediente integral (formato del JSON maestro original)
+  if(json.serie_lipidica || json.femmto_bioimpedancia || json.laboratorio_04_jun_2026){
+    mapMaestro(json);
+    refreshAll();
+    return {type:'ok',msg:`${name}: expediente maestro integrado (${(json.serie_lipidica||[]).length} pts lipídicos, ${(json.linea_de_tiempo_hitos||[]).length} hitos).`};
+  }
+  // 3) Informe de laboratorio Medicus / CentraLab
+  if(json.laboratorio && json.estudio && json.resultados){
+    const n=mapMedicusLab(json);
+    refreshAll();
+    return {type:'ok',msg:`${name}: laboratorio integrado (${n} marcadores, fecha ${DATA.labs_recientes.marcadores.datos_informe.fecha_extraccion}).`};
+  }
+  // 4) Apple Health export
+  if(json.data && (json.data.workouts || json.data.metrics)){
+    const n=mapAppleHealth(json.data);
+    refreshAll();
+    return {type:'ok',msg:`${name}: Apple Health procesado (${n.workouts} workouts, ${n.metrics} métricas).`};
+  }
+  return {type:'warn',msg:`${name}: formato no reconocido. Esperaba expediente maestro o export de Apple Health.`};
+}
+function deepMerge(t,s){for(const k in s){if(s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k])&&t[k]){deepMerge(t[k],s[k]);}else{t[k]=s[k];}}return t;}
+
+function mapMaestro(j){
+  if(j.serie_glucometabolica)DATA.series.glucometabolica=j.serie_glucometabolica;
+  if(j.serie_lipidica)DATA.series.lipidica=j.serie_lipidica;
+  if(j.serie_hepatica)DATA.series.hepatica=j.serie_hepatica;
+  if(j.serie_renal_micronutrientes)DATA.series.renal=j.serie_renal_micronutrientes;
+  if(j.femmto_bioimpedancia&&j.femmto_bioimpedancia.historial)DATA.series.femmto=j.femmto_bioimpedancia.historial;
+  if(j.linea_de_tiempo_hitos)DATA.timeline=j.linea_de_tiempo_hitos;
+  if(j.pendientes_y_seguimiento)DATA.next_steps=j.pendientes_y_seguimiento;
+  if(j.farmacologia_cronologia)DATA.farmacologia=j.farmacologia_cronologia;
+  if(j.estado_actual_jun_2026){
+    const e=j.estado_actual_jun_2026;
+    DATA.kpis.peso_kg=e.peso_kg??DATA.kpis.peso_kg;
+    DATA.kpis.grasa_pct=e.grasa_corporal_pct_femmto??DATA.kpis.grasa_pct;
+    DATA.kpis.mme_kg=e.mme_kg_femmto??DATA.kpis.mme_kg;
+    DATA.kpis.vo2max=e.vo2max_ml_kg_min??DATA.kpis.vo2max;
+  }
+}
+
+function mapMedicusLab(j){
+  const res=j.resultados||{}, q=res['Quimica Clinica']||{}, a=res['Hemoglobina Glicosilada (A1C)']||{}, h=res.Hepatograma||{}, e=res['Endocrinologia y Marcadores']||{}, hem=res.Hemograma||{}, fl=res['Formula Leucocitaria']||{};
+  const iso=((j.estudio&&j.estudio.fecha_extraccion)||'').slice(0,10).split('/').reverse().join('-');
+  const fecha=/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso:new Date().toISOString().slice(0,10);
+  const one=(g,n)=>{const x=g&&g[n];return x?{valor:x.resultado,unidad:x.unidad||'',ref:x.referencia||'',estado:statusFromRef(x.resultado,x.referencia),metodo:x.metodo,nota:x.notas}:null;};
+  const put=(arr,row)=>{const i=arr.findIndex(x=>x.fecha===row.fecha);if(i>=0)arr[i]={...arr[i],...row};else arr.push(row);arr.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));};
+  const glucose=q.Glucosa&&q.Glucosa.resultado, hb=a['Porcentaje de HbA1C']&&a['Porcentaje de HbA1C'].resultado;
+  put(DATA.series.glucometabolica,{fecha,glucemia:glucose??null,hba1c:hb??null,homa:null,insulina:null,contexto:'Lab '+fmtDate(fecha)+'. Glucemia '+(glucose??'—')+' y HbA1c '+(hb??'—')+': control glucémico actualizado.'});
+  put(DATA.series.lipidica,{fecha,ct:q['Colesterol Total']?.resultado??null,hdl:null,ldl:null,tg:null,col_hdl:null,nota:'Colesterol total aislado; falta fraccionamiento HDL/LDL/TG.'});
+  put(DATA.series.hepatica,{fecha,tgo:h['Aspartato Aminotransferasa (GOT)']?.resultado??null,tgp:h['Alanina Aminotransferasa (GPT)']?.resultado??null,bili_total:h['Bilirrubina Total']?.resultado??null,proteinas:h['Proteínas Totales']?.resultado??null,fosfatasa_alcalina:h['Fosfatasa Alcalina']?.resultado??null,ecografia:null});
+  put(DATA.series.renal,{fecha,creatinina:q.Creatinina?.resultado??null,fg_ckdepi:q['Estimación del Filtrado Glomerular']?.resultado??null,urea:q.Urea?.resultado??null,tsh:e['Tirotrofina (TSH)']?.resultado??null,vit_d:e['25 Hidroxivitamina D']?.resultado??null,b12:e['Vitamina B12 (Cianocobalamina)']?.resultado??null});
+  if(hb!=null)DATA.kpis.hba1c=hb;if(glucose!=null)DATA.kpis.glucemia=glucose;if(q['Colesterol Total'])DATA.kpis.ct=q['Colesterol Total'].resultado;
+  DATA.labs_recientes.fechas=Array.from(new Set([...(DATA.labs_recientes.fechas||[]),fecha])).sort();
+  DATA.labs_recientes.marcadores={datos_informe:{laboratorio:j.laboratorio?.nombre,centro_medico:j.estudio?.centro_medico,medico_solicitante:j.estudio?.medico_solicitante,numero_informe:j.estudio?.n_informe,numero_medicus:j.estudio?.n_medicus,fecha_extraccion:fecha,hora_extraccion:(j.estudio?.fecha_extraccion||'').slice(11),directora_tecnica:j.laboratorio?.directora_tecnica,jefa_laboratorio:j.laboratorio?.jefa_laboratorio},
+    hemograma:{eritrocitos:one(hem,'Eritrocitos'),hematocrito:one(hem,'Hematocrito'),hemoglobina:one(hem,'Hemoglobina'),vcm:one(hem,'Volumen Corpuscular Medio'),hcm:one(hem,'Hemoglobina Corpuscular Media'),chcm:one(hem,'Conc. Hemoglobina Corpuscular Media'),rdw:one(hem,'Ancho de Distrib. Eritrocitos (RDW)'),plaquetas:one(hem,'Plaquetas'),mpv:one(hem,'Volumen Plaquetario Medio (MPV)'),leucocitos:one(hem,'Leucocitos'),formula_leucocitaria:{neutrofilos_segmentados_pct:one(fl,'Neutrófilos Segmentados %'),eosinofilos_pct:one(fl,'Eosinófilos %'),basofilos_pct:one(fl,'Basófilos %'),linfocitos_pct:one(fl,'Linfocitos %'),monocitos_pct:one(fl,'Monocitos %'),neutrofilos_absolutos:one(fl,'Neutrófilos Absolutos'),linfocitos_absolutos:one(fl,'Linfocitos Absolutos')}},
+    quimica:{glucosa:one(q,'Glucosa'),hba1c_pct:one(a,'Porcentaje de HbA1C'),hba1c_ifcc:one(a,'HbA1C en unidades IFCC'),urea:one(q,'Urea'),creatinina:one(q,'Creatinina'),fg_ckdepi:one(q,'Estimación del Filtrado Glomerular'),colesterol_total:one(q,'Colesterol Total'),amilasa:one(q,'Amilasa'),lipasa:one(q,'Lipasa')},
+    hepatograma:{bilirrubina_directa:one(h,'Bilirrubina Directa'),bilirrubina_total:one(h,'Bilirrubina Total'),got_ast:one(h,'Aspartato Aminotransferasa (GOT)'),gpt_alt:one(h,'Alanina Aminotransferasa (GPT)'),fosfatasa_alcalina:one(h,'Fosfatasa Alcalina'),proteinas_totales:one(h,'Proteínas Totales'),albumina:one(h,'Albúmina')},
+    perfil_lipidico:{colesterol_total:one(q,'Colesterol Total')},tiroideo:{t3:one(e,'Triiodotironina (T3)'),t4:one(e,'Tiroxina Total (T4)'),t4l:one(e,'Tiroxina Libre (T4L)'),tsh:one(e,'Tirotrofina (TSH)'),anti_tpo:one(e,'Anticuerpos Anti-Peroxidasa'),calcitonina:one(e,'Calcitonina')},vitaminas:{vitamina_d:one(e,'25 Hidroxivitamina D'),vitamina_b12:one(e,'Vitamina B12 (Cianocobalamina)')}};
+  DATA.next_steps=DATA.next_steps.filter(s=>!/Vitamina D y B12|Lipidograma completo/.test(s.item));
+  DATA.next_steps.push({prioridad:'alta',item:'Lipidograma completo: el último laboratorio solo trae colesterol total; falta HDL/LDL/TG para confirmar continuidad del perfil óptimo.'},{prioridad:'media',item:'Vitamina D: revisar si queda por debajo o apenas sobre 30 ng/ml y repetir en próximo control.'},{prioridad:'media',item:'Vitamina B12: seguir tendencia por uso de Metformina, aunque el valor actual esté dentro de rango.'});
+  DATA.timeline.push({fecha,tipo:'mejora',hito:'Laboratorio actualizado: glucemia y HbA1c óptimas, hepatograma normal y vitaminas revisadas.'});
+  return Object.values(res).reduce((n,g)=>n+Object.keys(g||{}).length,0);
+}
+function statusFromRef(value,ref){if(typeof value!=='number'||!ref)return 'normal';const nums=String(ref).match(/-?\d+(?:[.,]\d+)?/g)?.map(n=>Number(n.replace(',','.')));if(!nums||nums.length<2)return 'normal';return value<nums[0]?'limite_bajo':value>nums[1]?'limite_alto':'normal';}
+
+
+function mapMedicusLab(j){
+  const res=j.resultados||{}, q=res['Quimica Clinica']||{}, a=res['Hemoglobina Glicosilada (A1C)']||{}, h=res.Hepatograma||{}, e=res['Endocrinologia y Marcadores']||{}, hem=res.Hemograma||{}, fl=res['Formula Leucocitaria']||{};
+  const iso=((j.estudio&&j.estudio.fecha_extraccion)||'').slice(0,10).split('/').reverse().join('-');
+  const fecha=/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso:new Date().toISOString().slice(0,10);
+  const one=(g,n)=>{const x=g&&g[n];return x?{valor:x.resultado,unidad:x.unidad||'',ref:x.referencia||'',estado:statusFromRef(x.resultado,x.referencia),metodo:x.metodo,nota:x.notas}:null;};
+  const put=(arr,row)=>{const i=arr.findIndex(x=>x.fecha===row.fecha);if(i>=0)arr[i]={...arr[i],...row};else arr.push(row);arr.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));};
+  const glucose=q.Glucosa&&q.Glucosa.resultado, hb=a['Porcentaje de HbA1C']&&a['Porcentaje de HbA1C'].resultado;
+  put(DATA.series.glucometabolica,{fecha,glucemia:glucose??null,hba1c:hb??null,homa:null,insulina:null,contexto:'Lab '+fmtDate(fecha)+'. Glucemia '+(glucose??'—')+' y HbA1c '+(hb??'—')+': control glucémico actualizado.'});
+  put(DATA.series.lipidica,{fecha,ct:q['Colesterol Total']?.resultado??null,hdl:null,ldl:null,tg:null,col_hdl:null,nota:'Colesterol total aislado; falta fraccionamiento HDL/LDL/TG.'});
+  put(DATA.series.hepatica,{fecha,tgo:h['Aspartato Aminotransferasa (GOT)']?.resultado??null,tgp:h['Alanina Aminotransferasa (GPT)']?.resultado??null,bili_total:h['Bilirrubina Total']?.resultado??null,proteinas:h['Proteínas Totales']?.resultado??null,fosfatasa_alcalina:h['Fosfatasa Alcalina']?.resultado??null,ecografia:null});
+  put(DATA.series.renal,{fecha,creatinina:q.Creatinina?.resultado??null,fg_ckdepi:q['Estimación del Filtrado Glomerular']?.resultado??null,urea:q.Urea?.resultado??null,tsh:e['Tirotrofina (TSH)']?.resultado??null,vit_d:e['25 Hidroxivitamina D']?.resultado??null,b12:e['Vitamina B12 (Cianocobalamina)']?.resultado??null});
+  if(hb!=null)DATA.kpis.hba1c=hb;if(glucose!=null)DATA.kpis.glucemia=glucose;if(q['Colesterol Total'])DATA.kpis.ct=q['Colesterol Total'].resultado;
+  DATA.labs_recientes.fechas=Array.from(new Set([...(DATA.labs_recientes.fechas||[]),fecha])).sort();
+  DATA.labs_recientes.marcadores={datos_informe:{laboratorio:j.laboratorio?.nombre,centro_medico:j.estudio?.centro_medico,medico_solicitante:j.estudio?.medico_solicitante,numero_informe:j.estudio?.n_informe,numero_medicus:j.estudio?.n_medicus,fecha_extraccion:fecha,hora_extraccion:(j.estudio?.fecha_extraccion||'').slice(11),directora_tecnica:j.laboratorio?.directora_tecnica,jefa_laboratorio:j.laboratorio?.jefa_laboratorio},
+    hemograma:{eritrocitos:one(hem,'Eritrocitos'),hematocrito:one(hem,'Hematocrito'),hemoglobina:one(hem,'Hemoglobina'),vcm:one(hem,'Volumen Corpuscular Medio'),hcm:one(hem,'Hemoglobina Corpuscular Media'),chcm:one(hem,'Conc. Hemoglobina Corpuscular Media'),rdw:one(hem,'Ancho de Distrib. Eritrocitos (RDW)'),plaquetas:one(hem,'Plaquetas'),mpv:one(hem,'Volumen Plaquetario Medio (MPV)'),leucocitos:one(hem,'Leucocitos'),formula_leucocitaria:{neutrofilos_segmentados_pct:one(fl,'Neutrófilos Segmentados %'),eosinofilos_pct:one(fl,'Eosinófilos %'),basofilos_pct:one(fl,'Basófilos %'),linfocitos_pct:one(fl,'Linfocitos %'),monocitos_pct:one(fl,'Monocitos %'),neutrofilos_absolutos:one(fl,'Neutrófilos Absolutos'),linfocitos_absolutos:one(fl,'Linfocitos Absolutos')}},
+    quimica:{glucosa:one(q,'Glucosa'),hba1c_pct:one(a,'Porcentaje de HbA1C'),hba1c_ifcc:one(a,'HbA1C en unidades IFCC'),urea:one(q,'Urea'),creatinina:one(q,'Creatinina'),fg_ckdepi:one(q,'Estimación del Filtrado Glomerular'),colesterol_total:one(q,'Colesterol Total'),amilasa:one(q,'Amilasa'),lipasa:one(q,'Lipasa')},
+    hepatograma:{bilirrubina_directa:one(h,'Bilirrubina Directa'),bilirrubina_total:one(h,'Bilirrubina Total'),got_ast:one(h,'Aspartato Aminotransferasa (GOT)'),gpt_alt:one(h,'Alanina Aminotransferasa (GPT)'),fosfatasa_alcalina:one(h,'Fosfatasa Alcalina'),proteinas_totales:one(h,'Proteínas Totales'),albumina:one(h,'Albúmina')},
+    perfil_lipidico:{colesterol_total:one(q,'Colesterol Total')},tiroideo:{t3:one(e,'Triiodotironina (T3)'),t4:one(e,'Tiroxina Total (T4)'),t4l:one(e,'Tiroxina Libre (T4L)'),tsh:one(e,'Tirotrofina (TSH)'),anti_tpo:one(e,'Anticuerpos Anti-Peroxidasa'),calcitonina:one(e,'Calcitonina')},vitaminas:{vitamina_d:one(e,'25 Hidroxivitamina D'),vitamina_b12:one(e,'Vitamina B12 (Cianocobalamina)')}};
+  DATA.next_steps=DATA.next_steps.filter(s=>!/Vitamina D y B12|Lipidograma completo/.test(s.item));
+  DATA.next_steps.push({prioridad:'alta',item:'Lipidograma completo: el último laboratorio solo trae colesterol total; falta HDL/LDL/TG para confirmar continuidad del perfil óptimo.'},{prioridad:'media',item:'Vitamina D: revisar si queda por debajo o apenas sobre 30 ng/ml y repetir en próximo control.'},{prioridad:'media',item:'Vitamina B12: seguir tendencia por uso de Metformina, aunque el valor actual esté dentro de rango.'});
+  DATA.timeline.push({fecha,tipo:'mejora',hito:'Laboratorio actualizado: glucemia y HbA1c óptimas, hepatograma normal y vitaminas revisadas.'});
+  return Object.values(res).reduce((n,g)=>n+Object.keys(g||{}).length,0);
+}
+function statusFromRef(value,ref){if(typeof value!=='number'||!ref)return 'normal';const text=String(ref).toLowerCase();if(text.includes('deseable')&&text.includes('insuficiente')){if(value<10)return 'deficiente';if(value<30)return 'insuficiente';return 'normal';}if(text.includes('normal:')&&text.includes('indeterminado')){if(value<145)return 'deficiente';if(value<180)return 'indeterminado';if(value<300)return 'normal_bajo';return 'normal';}const nums=String(ref).match(/\d+(?:[.,]\d+)?/g)?.map(n=>Number(n.replace(',','.')));if(!nums||nums.length<2)return 'normal';return value<nums[0]?'limite_bajo':value>nums[1]?'limite_alto':'normal';}
+
+
+function mapMedicusLab(j){
+  const res=j.resultados||{}, q=res['Quimica Clinica']||{}, a=res['Hemoglobina Glicosilada (A1C)']||{}, h=res.Hepatograma||{}, e=res['Endocrinologia y Marcadores']||{}, hem=res.Hemograma||{}, fl=res['Formula Leucocitaria']||{};
+  const iso=((j.estudio&&j.estudio.fecha_extraccion)||'').slice(0,10).split('/').reverse().join('-');
+  const fecha=/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso:new Date().toISOString().slice(0,10);
+  const one=(g,n)=>{const x=g&&g[n];return x?{valor:x.resultado,unidad:x.unidad||'',ref:x.referencia||'',estado:statusFromRef(x.resultado,x.referencia),metodo:x.metodo,nota:x.notas}:null;};
+  const put=(arr,row)=>{const i=arr.findIndex(x=>x.fecha===row.fecha);if(i>=0)arr[i]={...arr[i],...row};else arr.push(row);arr.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));};
+  const glucose=q.Glucosa&&q.Glucosa.resultado, hb=a['Porcentaje de HbA1C']&&a['Porcentaje de HbA1C'].resultado;
+  put(DATA.series.glucometabolica,{fecha,glucemia:glucose??null,hba1c:hb??null,homa:null,insulina:null,contexto:'Lab '+fmtDate(fecha)+'. Glucemia '+(glucose??'—')+' y HbA1c '+(hb??'—')+': control glucémico actualizado.'});
+  put(DATA.series.lipidica,{fecha,ct:q['Colesterol Total']?.resultado??null,hdl:null,ldl:null,tg:null,col_hdl:null,nota:'Colesterol total aislado; falta fraccionamiento HDL/LDL/TG.'});
+  put(DATA.series.hepatica,{fecha,tgo:h['Aspartato Aminotransferasa (GOT)']?.resultado??null,tgp:h['Alanina Aminotransferasa (GPT)']?.resultado??null,bili_total:h['Bilirrubina Total']?.resultado??null,proteinas:h['Proteínas Totales']?.resultado??null,fosfatasa_alcalina:h['Fosfatasa Alcalina']?.resultado??null,ecografia:null});
+  put(DATA.series.renal,{fecha,creatinina:q.Creatinina?.resultado??null,fg_ckdepi:q['Estimación del Filtrado Glomerular']?.resultado??null,urea:q.Urea?.resultado??null,tsh:e['Tirotrofina (TSH)']?.resultado??null,vit_d:e['25 Hidroxivitamina D']?.resultado??null,b12:e['Vitamina B12 (Cianocobalamina)']?.resultado??null});
+  if(hb!=null)DATA.kpis.hba1c=hb;if(glucose!=null)DATA.kpis.glucemia=glucose;if(q['Colesterol Total'])DATA.kpis.ct=q['Colesterol Total'].resultado;
+  DATA.labs_recientes.fechas=Array.from(new Set([...(DATA.labs_recientes.fechas||[]),fecha])).sort();
+  DATA.labs_recientes.marcadores={datos_informe:{laboratorio:j.laboratorio?.nombre,centro_medico:j.estudio?.centro_medico,medico_solicitante:j.estudio?.medico_solicitante,numero_informe:j.estudio?.n_informe,numero_medicus:j.estudio?.n_medicus,fecha_extraccion:fecha,hora_extraccion:(j.estudio?.fecha_extraccion||'').slice(11),directora_tecnica:j.laboratorio?.directora_tecnica,jefa_laboratorio:j.laboratorio?.jefa_laboratorio},
+    hemograma:{eritrocitos:one(hem,'Eritrocitos'),hematocrito:one(hem,'Hematocrito'),hemoglobina:one(hem,'Hemoglobina'),vcm:one(hem,'Volumen Corpuscular Medio'),hcm:one(hem,'Hemoglobina Corpuscular Media'),chcm:one(hem,'Conc. Hemoglobina Corpuscular Media'),rdw:one(hem,'Ancho de Distrib. Eritrocitos (RDW)'),plaquetas:one(hem,'Plaquetas'),mpv:one(hem,'Volumen Plaquetario Medio (MPV)'),leucocitos:one(hem,'Leucocitos'),formula_leucocitaria:{neutrofilos_segmentados_pct:one(fl,'Neutrófilos Segmentados %'),eosinofilos_pct:one(fl,'Eosinófilos %'),basofilos_pct:one(fl,'Basófilos %'),linfocitos_pct:one(fl,'Linfocitos %'),monocitos_pct:one(fl,'Monocitos %'),neutrofilos_absolutos:one(fl,'Neutrófilos Absolutos'),linfocitos_absolutos:one(fl,'Linfocitos Absolutos')}},
+    quimica:{glucosa:one(q,'Glucosa'),hba1c_pct:one(a,'Porcentaje de HbA1C'),hba1c_ifcc:one(a,'HbA1C en unidades IFCC'),urea:one(q,'Urea'),creatinina:one(q,'Creatinina'),fg_ckdepi:one(q,'Estimación del Filtrado Glomerular'),colesterol_total:one(q,'Colesterol Total'),amilasa:one(q,'Amilasa'),lipasa:one(q,'Lipasa')},
+    hepatograma:{bilirrubina_directa:one(h,'Bilirrubina Directa'),bilirrubina_total:one(h,'Bilirrubina Total'),got_ast:one(h,'Aspartato Aminotransferasa (GOT)'),gpt_alt:one(h,'Alanina Aminotransferasa (GPT)'),fosfatasa_alcalina:one(h,'Fosfatasa Alcalina'),proteinas_totales:one(h,'Proteínas Totales'),albumina:one(h,'Albúmina')},
+    perfil_lipidico:{colesterol_total:one(q,'Colesterol Total')},tiroideo:{t3:one(e,'Triiodotironina (T3)'),t4:one(e,'Tiroxina Total (T4)'),t4l:one(e,'Tiroxina Libre (T4L)'),tsh:one(e,'Tirotrofina (TSH)'),anti_tpo:one(e,'Anticuerpos Anti-Peroxidasa'),calcitonina:one(e,'Calcitonina')},vitaminas:{vitamina_d:one(e,'25 Hidroxivitamina D'),vitamina_b12:one(e,'Vitamina B12 (Cianocobalamina)')}};
+  DATA.next_steps=DATA.next_steps.filter(s=>!/Vitamina D y B12|Lipidograma completo/.test(s.item));
+  DATA.next_steps.push({prioridad:'alta',item:'Lipidograma completo: el último laboratorio solo trae colesterol total; falta HDL/LDL/TG para confirmar continuidad del perfil óptimo.'},{prioridad:'media',item:'Vitamina D: revisar si queda por debajo o apenas sobre 30 ng/ml y repetir en próximo control.'},{prioridad:'media',item:'Vitamina B12: seguir tendencia por uso de Metformina, aunque el valor actual esté dentro de rango.'});
+  DATA.timeline=DATA.timeline.filter(x=>x.fecha!==fecha);
+  DATA.timeline.push({fecha,tipo:'mejora',hito:'Laboratorio actualizado: glucemia y HbA1c óptimas, hepatograma normal y vitaminas revisadas.'});
+  return Object.values(res).reduce((n,g)=>n+Object.keys(g||{}).length,0);
+}
+function statusFromRef(value,ref){if(typeof value!=='number'||!ref)return 'normal';const text=String(ref).toLowerCase();if(text.includes('deseable')&&text.includes('insuficiente')){if(value<10)return 'deficiente';if(value<30)return 'insuficiente';return 'normal';}if(text.includes('normal:')&&text.includes('indeterminado')){if(value<145)return 'deficiente';if(value<180)return 'indeterminado';if(value<300)return 'normal_bajo';return 'normal';}const nums=String(ref).match(/\d+(?:[.,]\d+)?/g)?.map(n=>Number(n.replace(',','.')));if(!nums||nums.length<2)return 'normal';return value<nums[0]?'limite_bajo':value>nums[1]?'limite_alto':'normal';}
+
+function mapAppleHealth(d){
+  let nw=0,nm=0;
+  if(d.workouts){
+    nw=d.workouts.length;
+    // recomputar resumen y mensual
+    const byMonth={},byType={};
+    d.workouts.forEach(w=>{
+      const mo=(w.start||'').slice(0,7);
+      const tipo=mapType(w.name);
+      byMonth[mo]=byMonth[mo]||{fuerza:0,bici:0,yoga:0,otros:0,total:0};
+      byMonth[mo].total++;
+      byMonth[mo][tipo==='fuerza'?'fuerza':tipo==='bici'?'bici':tipo==='yoga'?'yoga':'otros']++;
+      byType[w.name]=byType[w.name]||{sesiones:0,horas:0,kcal:0,fc:[]};
+      byType[w.name].sesiones++;
+      byType[w.name].horas+=(w.duration||0)/3600;
+      byType[w.name].kcal+=(w.activeEnergyBurned&&w.activeEnergyBurned.qty||0)/4.184;
+      if(w.avgHeartRate&&w.avgHeartRate.qty)byType[w.name].fc.push(w.avgHeartRate.qty);
+    });
+    // merge mensual
+    const merged={};
+    DATA.deporte.mensual.forEach(m=>merged[m.mes]=m);
+    Object.keys(byMonth).forEach(mo=>{merged[mo]={mes:mo,...byMonth[mo]};});
+    DATA.deporte.mensual=Object.keys(merged).sort().map(k=>merged[k]);
+    DATA.deporte.por_tipo=Object.keys(byType).map(t=>({tipo:t,sesiones:byType[t].sesiones,
+      horas:+byType[t].horas.toFixed(1),kcal:Math.round(byType[t].kcal),
+      fc:byType[t].fc.length?Math.round(byType[t].fc.reduce((a,b)=>a+b,0)/byType[t].fc.length):0}));
+    DATA.deporte.resumen.total_workouts_periodo=nw;
+  }
+  if(d.metrics){
+    nm=d.metrics.length;
+    const find=(n)=>d.metrics.find(m=>m.name===n);
+    const vo2=find('vo2_max');
+    if(vo2&&vo2.data&&vo2.data.length){
+      DATA.kpis.vo2max=+vo2.data[vo2.data.length-1].qty.toFixed(1);
+    }
+    const w=find('weight_body_mass');
+    if(w&&w.data&&w.data.length)DATA.kpis.peso_kg=+w.data[w.data.length-1].qty.toFixed(1);
+    const bf=find('body_fat_percentage');
+    if(bf&&bf.data&&bf.data.length){let val=bf.data[bf.data.length-1].qty;DATA.kpis.grasa_pct=+(val<1?val*100:val).toFixed(1);}
+  }
+  return {workouts:nw,metrics:nm};
+}
+function mapType(name){
+  const n=(name||'').toLowerCase();
+  if(n.includes('fuerza'))return 'fuerza';
+  if(n.includes('ciclismo')||n.includes('cycling')||n.includes('bici'))return 'bici';
+  if(n.includes('yoga'))return 'yoga';
+  return 'otros';
+}
+
+function refreshAll(){
+  renderKPIs();
+  $('#liveBadge').textContent='Datos actualizados';
+  // re-render vista actual
+  const cur=$('.nav button.on');
+  if(cur)go(cur.dataset.v);
+}
+
+/* ============ EXPORTACIÓN ============ */
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(DATA,null,2)],{type:'application/json'});
+  const a=el('a');a.href=URL.createObjectURL(blob);
+  a.download='tablero_salud_esteban_consolidado.json';a.click();
+  pushLog('ok','JSON consolidado descargado.');
+}
+function exportPDF(){
+  pushLog('info','Generando PDF…');
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF('p','pt','a4');
+  const W=doc.internal.pageSize.getWidth();
+  let y=56;
+  // header
+  doc.setFillColor(11,79,176);doc.rect(0,0,W,90,'F');
+  doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(20);
+  doc.text('Reporte de salud — Esteban Toledo',40,46);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(200,225,255);
+  doc.text('43 años · 178 cm · Buenos Aires · '+new Date().toLocaleDateString('es-AR'),40,68);
+  y=120;
+  // KPIs
+  doc.setTextColor(15,39,68);doc.setFont('helvetica','bold');doc.setFontSize(13);
+  doc.text('Indicadores actuales',40,y);y+=10;
+  const k=DATA.kpis;
+  const kp=[['Peso',k.peso_kg+' kg'],['Grasa corporal',k.grasa_pct+' %'],['Masa muscular',k.mme_kg+' kg'],
+    ['HbA1c',k.hba1c+' %'],['HOMA-IR',k.homa],['VO2max',k.vo2max],['LDL',k.ldl+' mg/dl'],['Triglicéridos',k.tg+' mg/dl'],
+    ['Síndrome metabólico',k.sindrome_metabolico],['Hígado',k.higado]];
+  doc.setFontSize(10);
+  let col=0,baseY=y+18;
+  kp.forEach((row,i)=>{
+    const x=40+(col*260);const ry=baseY+Math.floor(i/2)*22;
+    doc.setFont('helvetica','normal');doc.setTextColor(107,130,158);doc.text(row[0],x,ry);
+    doc.setFont('helvetica','bold');doc.setTextColor(15,39,68);doc.text(String(row[1]),x+150,ry);
+    col=col===0?1:0;
+  });
+  y=baseY+Math.ceil(kp.length/2)*22+24;
+  // narrativa
+  doc.setDrawColor(221,233,245);doc.line(40,y,W-40,y);y+=22;
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(15,39,68);
+  doc.text('Resumen',40,y);y+=16;
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(58,85,117);
+  const txt='En menos de tres años se revirtió un síndrome metabólico completo: glucemia, HbA1c, HOMA, perfil lipídico e hígado graso están hoy normalizados o en rango óptimo. No fue pérdida de peso simple sino recomposición corporal, confirmada por antropometría ISAK y bioimpedancia. La masa muscular aumentó mientras la grasa cayó al mínimo histórico (17.3%).';
+  doc.text(doc.splitTextToSize(txt,W-80),40,y);y+=72;
+  // next steps
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(15,39,68);
+  doc.text('Next steps prioritarios',40,y);y+=16;
+  doc.setFontSize(9.5);
+  const alta=DATA.next_steps.filter(s=>s.prioridad==='alta');
+  alta.forEach(s=>{
+    doc.setFont('helvetica','bold');doc.setTextColor(214,69,61);doc.text('• ',40,y);
+    doc.setFont('helvetica','normal');doc.setTextColor(58,85,117);
+    const lines=doc.splitTextToSize(s.item,W-90);doc.text(lines,52,y);y+=lines.length*13+5;
+  });
+  // footer
+  doc.setFontSize(8);doc.setTextColor(155,176,200);
+  doc.text('Carácter informativo. No sustituye la evaluación médica. Generado desde el tablero de salud.',40,doc.internal.pageSize.getHeight()-30);
+  doc.save('reporte_salud_esteban.pdf');
+  pushLog('ok','Reporte PDF descargado.');
+}
+
+/* ============ INIT ============ */
+function init(){
+  $('#heroMeta').textContent=`${DATA.paciente.edad} años · ${DATA.paciente.talla_cm} cm · ${DATA.paciente.ubicacion} · consolidado v6 · 11-ago-2026`;
+  renderKPIs();
+  buildNav();
+  go('resumen');
+  stamp();
+}
+document.addEventListener('DOMContentLoaded',init);
+if(document.readyState!=='loading')init();
+
+</script>
+</body>
+</html>
